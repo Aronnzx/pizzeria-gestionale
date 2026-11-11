@@ -1,0 +1,28 @@
+{
+  "name": "pizzeria-gestionale",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gestionale per pizzeria con servizio al tavolo: titolare e dipendenti",
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "prepare:db": "cd backend && npx prisma generate",
+    "db:up": "docker compose up -d db",
+    "db:local": "node scripts/local-db.mjs",
+    "dev": "concurrently -k -n api,web -c red,green \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "dev:local": "npm run prepare:db && concurrently -k -n db,api,web -c blue,red,green \"npm run db:local\" \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "mobile": "npm run prepare:db && npm run build && concurrently -k -n db,api,web,link -c blue,red,green,magenta \"npm run db:local\" \"npm run start --prefix backend\" \"npm run start --prefix frontend\" \"node scripts/share.mjs\"",
+    "link": "node scripts/share.mjs",
+    "build": "npm run build --prefix frontend",
+    "start": "concurrently -k -n api,web \"npm run start --prefix backend\" \"npm run start --prefix frontend\"",
+    "test": "npm test --prefix backend",
+    "seed:reset": "cd backend && node prisma/seed.js --reset"
+  },
+  "devDependencies": {
+    "concurrently": "9.2.1"
+  },
+  "dependencies": {
+    "embedded-postgres": "16.14.0-beta.17",
+    "cloudflared": "0.7.3",
+    "qrcode-terminal": "0.12.0"
+  }
+}

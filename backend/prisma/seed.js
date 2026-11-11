@@ -1,0 +1,303 @@
+/**
+ * Dati demo: menu completo con foto, 20 tavoli (sala principale + dehor), 1 titolare, 3 dipendenti,
+ * turni della settimana, magazzino, una settimana di conti chiusi e qualche tavolo aperto.
+ *
+ *   npm run db:seed              database vuoto → carica tutto
+ *                                database già pieno → aggiorna solo menu, foto, tavoli e magazzino
+ *                                (aggiunge quello che manca, non cancella e non cambia i prezzi)
+ *   SEED_RESET=1 npm run db:seed cancella tutto e ricarica i dati demo
+ */
+require('dotenv').config();
+const bcrypt = require('bcryptjs');
+
+const DEMO_PASSWORD = process.env.SEED_PASSWORD || 'pizzeria2026';
+const IMG = (n) => `/img/menu/${n}.jpg`;
+
+const CATEGORIES = [
+  ['Pizze', 'FORNO'],
+  ['Calzoni e focacce', 'FORNO'],
+  ['Antipasti', 'CUCINA'],
+  ['Fritti', 'CUCINA'],
+  ['Primi', 'CUCINA'],
+  ['Secondi', 'CUCINA'],
+  ['Dolci', 'CUCINA'],
+  ['Bevande', 'BAR'],
+];
+
+// [categoria, nome, descrizione, prezzo, foto, disponibile]
+const MENU = [
+  ['Pizze', 'Margherita', 'Pomodoro, fior di latte, basilico', 7.5, 'margherita'],
+  ['Pizze', 'Marinara', 'Pomodoro, aglio, origano, olio EVO', 6, 'marinara'],
+  ['Pizze', 'Bufalina', 'Pomodoro, mozzarella di bufala, basilico', 11, 'bufalina'],
+  ['Pizze', 'Diavola', 'Pomodoro, fior di latte, salame piccante', 9.5, 'diavola'],
+  ['Pizze', 'Capricciosa', 'Pomodoro, fior di latte, cotto, funghi, carciofi, olive', 10, 'capricciosa'],
+  ['Pizze', 'Quattro Formaggi', 'Fior di latte, gorgonzola, fontina, parmigiano', 10.5, 'quattro-formaggi'],
+  ['Pizze', 'Prosciutto e funghi', 'Pomodoro, fior di latte, prosciutto cotto, funghi', 9.5, 'prosciutto-funghi'],
+  ['Pizze', 'Ortolana', 'Pomodoro, fior di latte, melanzane, zucchine, peperoni grigliati', 9.5, 'ortolana'],
+  ['Pizze', 'Prosciutto', 'Pomodoro, fior di latte, prosciutto cotto', 8.5, 'prosciutto'],
+  ['Pizze', 'Napoli', 'Pomodoro, fior di latte, acciughe, capperi, origano', 8.5, 'napoli'],
+  ['Pizze', 'Tonno e cipolla', 'Pomodoro, fior di latte, tonno, cipolla rossa', 9.5, 'tonno-cipolla'],
+  ['Pizze', 'Salsiccia e friarielli', 'Fior di latte, salsiccia, friarielli', 10.5, 'salsiccia-friarielli'],
+  ['Pizze', 'Quattro stagioni', 'Pomodoro, fior di latte, cotto, carciofi, funghi, olive', 10.5, 'quattro-stagioni'],
+  ['Pizze', 'Funghi', 'Pomodoro, fior di latte, funghi champignon', 8.5, 'funghi'],
+  ['Pizze', 'Crudo e gorgonzola', 'Pomodoro, fior di latte, gorgonzola, prosciutto crudo', 11, 'crudo-gorgonzola'],
+  ['Pizze', 'Crudo, rucola e grana', 'Pomodoro, fior di latte, crudo, rucola, scaglie di grana', 11.5, 'crudo-rucola'],
+  ['Calzoni e focacce', 'Calzone', 'Ricotta, fior di latte, salame', 9.5, 'calzone'],
+  ['Calzoni e focacce', 'Focaccia al rosmarino', 'Olio EVO, sale grosso, rosmarino', 5, 'focaccia'],
+  ['Antipasti', 'Tagliere misto', 'Crudo, salame, formaggi, olive', 14, 'tagliere'],
+  ['Antipasti', 'Bruschetta', 'Pomodorini, basilico, aglio', 4.5, 'bruschetta'],
+  ['Antipasti', 'Caprese', 'Pomodoro, mozzarella, basilico, origano', 8.5, 'caprese'],
+  ['Antipasti', 'Insalata rucola e grana', 'Rucola, scaglie di grana, olio EVO', 8, 'insalata-rucola'],
+  ['Fritti', 'Supplì', 'Riso al pomodoro, mozzarella filante', 2.5, 'suppli'],
+  ['Fritti', 'Arancini', 'Riso, ragù e piselli', 3, 'arancini'],
+  ['Fritti', 'Patatine fritte', 'Porzione grande', 4, 'patatine'],
+  ['Fritti', 'Frittura di calamari', 'Anelli e ciuffi di calamaro', 12, 'frittura-calamari'],
+  ['Fritti', 'Frittatina di pasta', 'Bucatini, besciamella, piselli', 3.5, '', false],
+  ['Primi', 'Spaghetti alla carbonara', 'Guanciale, uovo, pecorino, pepe', 11, 'carbonara'],
+  ['Primi', 'Spaghetti al pomodoro', 'Pomodoro fresco, basilico, parmigiano', 9, 'spaghetti-pomodoro'],
+  ['Primi', 'Gnocchi alla sorrentina', 'Pomodoro, fior di latte, basilico', 10, 'gnocchi-sorrentina'],
+  ['Primi', 'Lasagne al forno', 'Ragù, besciamella, parmigiano', 11, 'lasagne'],
+  ['Secondi', 'Pollo alla griglia', 'Petto di pollo con verdure grigliate', 13, 'pollo-griglia'],
+  ['Secondi', 'Tagliata di manzo', 'Controfiletto alla griglia, rosmarino', 18, 'tagliata'],
+  ['Dolci', 'Tiramisù', 'Fatto in casa', 5, 'tiramisu'],
+  ['Dolci', 'Panna cotta', 'Con frutti di bosco', 4.5, 'panna-cotta'],
+  ['Dolci', 'Tortino al cioccolato', 'Cuore caldo fondente', 6, 'tortino-cioccolato'],
+  ['Bevande', 'Acqua 0,75 l', 'Naturale o frizzante', 2.5, 'acqua'],
+  ['Bevande', 'Coca-Cola 33 cl', 'In vetro', 3, 'coca-cola'],
+  ['Bevande', 'Birra alla spina 0,4 l', 'Bionda', 5, 'birra'],
+  ['Bevande', 'Calice di vino rosso', 'Aglianico', 5, 'vino-rosso'],
+  ['Bevande', 'Caffè espresso', 'Miscela arabica', 1.5, 'caffe'],
+];
+
+// [numero, posti, zona]
+const TABLES = [
+  ...[2, 4, 2, 4, 4, 6, 6, 4, 4, 4, 4, 4, 6, 4, 8].map((p, i) => [i + 1, p, 'Sala principale']),
+  ...[4, 4, 2, 6, 4].map((p, i) => [i + 16, p, 'Dehor']),
+];
+
+// [nome, categoria, unità, quantità, soglia minima]
+const STOCK = [
+  ['Farina 00', 'Impasto', 'kg', 45, 20],
+  ['Lievito di birra', 'Impasto', 'kg', 1.2, 0.5],
+  ['Pomodoro pelato', 'Pomodoro e verdure', 'kg', 30, 15],
+  ['Basilico', 'Pomodoro e verdure', 'mazzi', 6, 4],
+  ['Funghi champignon', 'Pomodoro e verdure', 'kg', 4, 3],
+  ['Rucola', 'Pomodoro e verdure', 'kg', 1, 1.5],
+  ['Fior di latte', 'Latticini', 'kg', 8, 10],
+  ['Mozzarella di bufala', 'Latticini', 'kg', 2.5, 3],
+  ['Gorgonzola', 'Latticini', 'kg', 1.5, 1],
+  ['Mascarpone', 'Latticini', 'kg', 1.5, 1],
+  ['Prosciutto cotto', 'Salumi', 'kg', 3, 2],
+  ['Prosciutto crudo', 'Salumi', 'kg', 2.5, 2],
+  ['Salame piccante', 'Salumi', 'kg', 1.2, 1.5],
+  ['Olio EVO', 'Dispensa', 'l', 12, 5],
+  ['Caffè in grani', 'Dispensa', 'kg', 3, 1],
+  ['Birra (fusto)', 'Bevande', 'l', 60, 30],
+  ['Acqua 0,75 l', 'Bevande', 'pz', 48, 24],
+  ['Coca-Cola 33 cl', 'Bevande', 'pz', 18, 24],
+  ['Vino Aglianico', 'Bevande', 'bottiglie', 10, 6],
+];
+
+// generatore pseudo-casuale ripetibile
+function rng(seed) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Aggiunge al database categorie, piatti, foto, tavoli e magazzino che mancano. Non cancella nulla. */
+async function syncCatalog(prisma) {
+  const cat = {};
+  for (const [i, [nome]] of CATEGORIES.entries()) {
+    cat[nome] = await prisma.category.upsert({ where: { nome }, update: {}, create: { nome, ordine: i + 1 } });
+  }
+  const repOf = Object.fromEntries(CATEGORIES);
+  let added = 0;
+  for (const [c, nome, descrizione, prezzo, foto, disponibile = true] of MENU) {
+    const immagine = foto ? IMG(foto) : '';
+    const existing = await prisma.product.findFirst({ where: { nome } });
+    if (!existing) {
+      await prisma.product.create({
+        data: { nome, descrizione, prezzo, disponibile, immagine, reparto: repOf[c], categoryId: cat[c].id },
+      });
+      added++;
+    } else if (immagine && !existing.immagine.startsWith('/img/menu/') && !existing.immagine.startsWith('https://')) {
+      await prisma.product.update({ where: { id: existing.id }, data: { immagine } }); // foto nuove
+    }
+  }
+  for (const [numero, posti, zona] of TABLES) {
+    const t = await prisma.table.findUnique({ where: { numero } });
+    if (!t) await prisma.table.create({ data: { numero, posti, zona } });
+    else if (zona !== 'Sala principale' && t.zona === 'Sala principale' && t.stato === 'LIBERO') {
+      await prisma.table.update({ where: { id: t.id }, data: { zona } });
+    }
+  }
+  if ((await prisma.stockItem.count()) === 0) {
+    await prisma.stockItem.createMany({
+      data: STOCK.map(([nome, categoria, unita, quantita, sogliaMinima]) => ({ nome, categoria, unita, quantita, sogliaMinima })),
+    });
+  }
+  return added;
+}
+
+async function seed(prisma, { reset = false, quiet = false } = {}) {
+  const log = quiet ? () => {} : console.log;
+  const users = await prisma.user.count();
+  if (users > 0 && !reset) {
+    const added = await syncCatalog(prisma);
+    log(`Database già popolato: menu, foto, tavoli e magazzino aggiornati (${added} piatti nuovi). Per ripartire da zero usa SEED_RESET=1.`);
+    return;
+  }
+
+  await prisma.notification.deleteMany();
+  await prisma.orderItem.deleteMany();
+  await prisma.order.deleteMany();
+  await prisma.shift.deleteMany();
+  await prisma.product.deleteMany();
+  await prisma.category.deleteMany();
+  await prisma.table.deleteMany();
+  await prisma.user.deleteMany();
+  await prisma.settings.deleteMany();
+  await prisma.stockItem.deleteMany();
+
+  await prisma.settings.create({
+    data: { id: 1, nomeLocale: 'Pizzeria Il Forno', orarioApertura: '18:30', orarioChiusura: '23:30', giornoChiusura: 0, coperto: 2 },
+  });
+  await syncCatalog(prisma);
+
+  const P = Object.fromEntries((await prisma.product.findMany()).map((p) => [p.nome, p]));
+  const tables = await prisma.table.findMany({ orderBy: { numero: 'asc' } });
+  const T = (n) => tables.find((t) => t.numero === n);
+
+  const hash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  const mk = (nome, email, ruolo, mansione, reparto) =>
+    prisma.user.create({ data: { nome, email, ruolo, mansione, reparto, passwordHash: hash } });
+  const owner = await mk('Antonio Russo', 'titolare@pizzeria.it', 'OWNER', 'Titolare', 'SALA');
+  const luca = await mk('Luca Rossi', 'luca@pizzeria.it', 'STAFF', 'Pizzaiolo', 'FORNO');
+  const giulia = await mk('Giulia Bianchi', 'giulia@pizzeria.it', 'STAFF', 'Aiuto cuoco', 'CUCINA');
+  const marco = await mk('Marco Verdi', 'marco@pizzeria.it', 'STAFF', 'Servizio sala', 'SALA');
+
+  // Turni della settimana corrente (lunedì = locale chiuso)
+  const monday = new Date();
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const at = (day, hhmm) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    const d = new Date(monday);
+    d.setDate(d.getDate() + day + (h < 6 ? 1 : 0));
+    d.setHours(h, m, 0, 0);
+    return d;
+  };
+  const shifts = [];
+  for (const d of [2, 3, 4, 5, 6]) shifts.push({ userId: luca.id, inizio: at(d, '18:00'), fine: at(d, d >= 4 ? '00:00' : '23:30'), ruolo: 'FORNO' });
+  for (const d of [1, 2, 4, 5, 6]) shifts.push({ userId: giulia.id, inizio: at(d, '18:00'), fine: at(d, '23:00'), ruolo: 'CUCINA' });
+  for (const d of [1, 3, 4, 5, 6]) shifts.push({ userId: marco.id, inizio: at(d, '18:30'), fine: at(d, '00:00'), ruolo: 'SALA' });
+  await prisma.shift.createMany({ data: shifts });
+
+  // Storico: conti chiusi negli ultimi 6 giorni
+  const r = rng(42);
+  const pick = (arr) => arr[Math.floor(r() * arr.length)];
+  const pizze = ['Margherita', 'Margherita', 'Diavola', 'Capricciosa', 'Bufalina', 'Quattro Formaggi', 'Marinara', 'Margherita', 'Diavola', 'Prosciutto e funghi', 'Salsiccia e friarielli', 'Crudo, rucola e grana'];
+  const extra = ['Supplì', 'Tagliere misto', 'Patatine fritte', 'Bruschetta', 'Tiramisù', 'Spaghetti alla carbonara', 'Frittura di calamari', 'Lasagne al forno', 'Caprese'];
+  const drinks = ['Acqua 0,75 l', 'Coca-Cola 33 cl', 'Birra alla spina 0,4 l', 'Calice di vino rosso'];
+  const sala = tables.filter((t) => t.zona === 'Sala principale');
+
+  async function closedOrder(day, minuteOfEvening, closeAt) {
+    const coperti = 1 + Math.floor(r() * 5);
+    const open = new Date(day);
+    open.setHours(19, 0, 0, 0);
+    open.setMinutes(open.getMinutes() + minuteOfEvening);
+    const close = closeAt || new Date(open.getTime() + (50 + r() * 50) * 60000);
+    if (closeAt) open.setTime(close.getTime() - 60 * 60000);
+    const lines = [];
+    for (let k = 0; k < coperti; k++) lines.push([pick(pizze), 1]);
+    if (r() < 0.6) lines.push([pick(extra), 1 + Math.floor(r() * 2)]);
+    lines.push([pick(drinks), Math.max(1, Math.floor(coperti / 2))]);
+    const totale = lines.reduce((s, [n, q]) => s + Number(P[n].prezzo) * q, 0) + coperti * 2;
+    await prisma.order.create({
+      data: {
+        tableId: pick(sala).id,
+        userId: marco.id,
+        stato: 'CHIUSO',
+        coperti,
+        totale,
+        pagamento: r() < 0.65 ? 'CARTA' : 'CONTANTI',
+        apertoIl: open,
+        chiusoIl: close,
+        items: {
+          create: lines.map(([n, q]) => ({
+            productId: P[n].id,
+            quantita: q,
+            prezzoUnitario: P[n].prezzo,
+            reparto: P[n].reparto,
+            stato: 'SERVITO',
+            inviatoIl: new Date(open.getTime() + 5 * 60000),
+          })),
+        },
+      },
+    });
+  }
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  for (let back = 6; back >= 1; back--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - back);
+    if ((d.getDay() + 6) % 7 === 0) continue; // lunedì chiuso
+    const n = [5, 6].includes(d.getDay()) || d.getDay() === 0 ? 34 : 22;
+    for (let k = 0; k < n; k++) await closedOrder(d, Math.floor(r() * 200));
+  }
+  // Oggi: qualche conto già chiuso nelle ultime ore
+  const now = Date.now();
+  for (let k = 0; k < 12; k++) await closedOrder(today, 0, new Date(now - (10 + k * 9) * 60000));
+  // Ieri alla stessa ora (per il confronto "vs ieri" in dashboard)
+  const yesterday = new Date(today.getTime() - 24 * 60 * 60000);
+  for (let k = 0; k < 11; k++) await closedOrder(yesterday, 0, new Date(now - 24 * 60 * 60000 - (12 + k * 10) * 60000));
+
+  // Tavoli aperti in stati diversi, per provare subito il flusso
+  const ago = (m) => new Date(now - m * 60000);
+  const item = (n, q, stato, m, note = '') => ({
+    productId: P[n].id, quantita: q, prezzoUnitario: P[n].prezzo, reparto: P[n].reparto, stato, inviatoIl: ago(m), note,
+  });
+  const open = [
+    [1, 2, 35, 'OCCUPATO', [item('Margherita', 1, 'SERVITO', 25), item('Bufalina', 1, 'SERVITO', 25), item('Birra alla spina 0,4 l', 2, 'SERVITO', 30)]],
+    [2, 4, 52, 'OCCUPATO', [item('Tagliere misto', 1, 'SERVITO', 45), item('Margherita', 2, 'IN_PREPARAZIONE', 6), item('Bufalina', 1, 'IN_PREPARAZIONE', 7), item('Acqua 0,75 l', 2, 'SERVITO', 48)]],
+    [7, 6, 18, 'OCCUPATO', [item('Tagliere misto', 1, 'INVIATO', 12), item('Diavola', 2, 'INVIATO', 12, 'Una poco piccante'), item('Capricciosa', 2, 'INVIATO', 12), item('Coca-Cola 33 cl', 4, 'SERVITO', 15)]],
+    [9, 3, 27, 'OCCUPATO', [item('Spaghetti alla carbonara', 1, 'PRONTO', 3), item('Lasagne al forno', 1, 'PRONTO', 3), item('Calice di vino rosso', 2, 'SERVITO', 20)]],
+    [11, 4, 41, 'OCCUPATO', [item('Marinara', 3, 'IN_PREPARAZIONE', 9), item('Arancini', 2, 'SERVITO', 30), item('Birra alla spina 0,4 l', 4, 'SERVITO', 35)]],
+    [15, 8, 60, 'CONTO', [item('Capricciosa', 2, 'SERVITO', 45), item('Margherita', 3, 'SERVITO', 45), item('Quattro Formaggi', 2, 'SERVITO', 45), item('Frittura di calamari', 1, 'SERVITO', 50), item('Calice di vino rosso', 4, 'SERVITO', 55), item('Tiramisù', 2, 'SERVITO', 10)]],
+    [17, 2, 15, 'OCCUPATO', [item('Caprese', 1, 'IN_PREPARAZIONE', 5), item('Acqua 0,75 l', 1, 'SERVITO', 12)]],
+  ];
+  for (const [num, coperti, m, stato, items] of open) {
+    await prisma.table.update({ where: { id: T(num).id }, data: { stato } });
+    await prisma.order.create({ data: { tableId: T(num).id, userId: marco.id, coperti, apertoIl: ago(m), items: { create: items } } });
+  }
+  // Prenotazioni della serata
+  await prisma.table.update({ where: { id: T(5).id }, data: { riservatoAlle: '20:30', riservatoNome: 'Ferri' } });
+  await prisma.table.update({ where: { id: T(13).id }, data: { riservatoAlle: '21:00', riservatoNome: 'Colombo' } });
+  await prisma.table.update({ where: { id: T(19).id }, data: { riservatoAlle: '21:30', riservatoNome: 'Greco' } });
+
+  log(`Seed completato. Accesso demo (password "${DEMO_PASSWORD}"):`);
+  log(`  titolare:   ${owner.email}`);
+  log(`  dipendenti: ${marco.email} (sala), ${luca.email} (forno), ${giulia.email} (cucina)`);
+}
+
+module.exports = { seed, syncCatalog };
+
+if (require.main === module) {
+  // In produzione i dati demo si caricano solo se richiesto esplicitamente (SEED_DEMO=1)
+  if (process.env.NODE_ENV === 'production' && process.env.SEED_DEMO !== '1') {
+    console.log('Seed saltato: in produzione imposta SEED_DEMO=1 per caricare i dati demo.');
+    process.exit(0);
+  }
+  const prisma = require('../src/lib/prisma');
+  seed(prisma, { reset: process.env.SEED_RESET === '1' || process.argv.includes('--reset') })
+    .catch((e) => {
+      console.error(e);
+      process.exitCode = 1;
+    })
+    .finally(() => prisma.$disconnect());
+}

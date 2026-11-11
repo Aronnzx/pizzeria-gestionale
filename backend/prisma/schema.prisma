@@ -1,0 +1,195 @@
+// Schema del gestionale pizzeria: le 9 tabelle della Fase 5 + magazzino
+
+generator client {
+  provider   = "prisma-client-js"
+  // client senza motore Rust: usa il driver "pg" tramite @prisma/adapter-pg
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Ruolo {
+  OWNER
+  STAFF
+}
+
+enum Reparto {
+  FORNO
+  CUCINA
+  BAR
+  SALA
+}
+
+enum StatoTavolo {
+  LIBERO
+  OCCUPATO
+  CONTO
+}
+
+enum StatoOrdine {
+  APERTO
+  CHIUSO
+}
+
+enum StatoPiatto {
+  INVIATO
+  IN_PREPARAZIONE
+  PRONTO
+  SERVITO
+  ANNULLATO
+}
+
+enum Pagamento {
+  CONTANTI
+  CARTA
+}
+
+model User {
+  id            Int            @id @default(autoincrement())
+  nome          String
+  email         String         @unique
+  passwordHash  String
+  ruolo         Ruolo          @default(STAFF)
+  mansione      String         @default("")
+  reparto       Reparto        @default(SALA)
+  attivo        Boolean        @default(true)
+  creatoIl      DateTime       @default(now())
+  shifts        Shift[]
+  orders        Order[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Category {
+  id       Int       @id @default(autoincrement())
+  nome     String    @unique
+  ordine   Int       @default(0)
+  products Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id          Int         @id @default(autoincrement())
+  nome        String
+  descrizione String      @default("")
+  prezzo      Decimal     @db.Decimal(8, 2)
+  disponibile Boolean     @default(true)
+  // foto del piatto: percorso nel frontend (es. /img/margherita.jpg) o URL https
+  immagine    String      @default("")
+  reparto     Reparto
+  categoryId  Int
+  category    Category    @relation(fields: [categoryId], references: [id])
+  orderItems  OrderItem[]
+  creatoIl    DateTime    @default(now())
+
+  @@map("products")
+}
+
+model Table {
+  id            Int         @id @default(autoincrement())
+  numero        Int         @unique
+  posti         Int         @default(4)
+  stato         StatoTavolo @default(LIBERO)
+  // area del locale (es. "Sala principale", "Dehor")
+  zona          String      @default("Sala principale")
+  // prenotazione del giorno: orario HH:MM e nome del cliente
+  riservatoAlle String?
+  riservatoNome String      @default("")
+  orders        Order[]
+
+  @@map("tables")
+}
+
+model Order {
+  id        Int         @id @default(autoincrement())
+  tableId   Int
+  table     Table       @relation(fields: [tableId], references: [id])
+  userId    Int
+  user      User        @relation(fields: [userId], references: [id])
+  stato     StatoOrdine @default(APERTO)
+  coperti   Int
+  totale    Decimal?    @db.Decimal(10, 2)
+  pagamento Pagamento?
+  apertoIl  DateTime    @default(now())
+  chiusoIl  DateTime?
+  items     OrderItem[]
+
+  @@index([tableId, stato])
+  @@index([stato, chiusoIl])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             Int         @id @default(autoincrement())
+  orderId        Int
+  order          Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      Int
+  product        Product     @relation(fields: [productId], references: [id])
+  quantita       Int
+  // prezzo al momento dell'ordine: un cambio di listino non altera i conti
+  prezzoUnitario Decimal     @db.Decimal(8, 2)
+  note           String      @default("")
+  stato          StatoPiatto @default(INVIATO)
+  reparto        Reparto
+  inviatoIl      DateTime    @default(now())
+  aggiornatoIl   DateTime    @updatedAt
+
+  @@index([stato, reparto])
+  @@map("order_items")
+}
+
+model Shift {
+  id     Int      @id @default(autoincrement())
+  userId Int
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inizio DateTime
+  fine   DateTime
+  ruolo  Reparto
+
+  @@index([userId, inizio])
+  @@map("shifts")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reparto   Reparto?
+  messaggio String
+  letta     Boolean  @default(false)
+  creataIl  DateTime @default(now())
+
+  @@index([reparto, letta])
+  @@map("notifications")
+}
+
+model Settings {
+  id             Int     @id @default(1)
+  nomeLocale     String
+  orarioApertura String  @default("18:30")
+  orarioChiusura String  @default("23:30")
+  // 0 = lunedì ... 6 = domenica, -1 = sempre aperto
+  giornoChiusura Int     @default(0)
+  coperto        Decimal @default(2) @db.Decimal(6, 2)
+
+  @@map("settings")
+}
+
+// Magazzino: scorte di ingredienti e materiali
+model StockItem {
+  id           Int      @id @default(autoincrement())
+  nome         String   @unique
+  categoria    String   @default("Altro")
+  unita        String   @default("kg")
+  quantita     Decimal  @default(0) @db.Decimal(10, 2)
+  // sotto questa quantità l'articolo è "da riordinare"
+  sogliaMinima Decimal  @default(0) @db.Decimal(10, 2)
+  aggiornatoIl DateTime @updatedAt
+
+  @@map("stock_items")
+}

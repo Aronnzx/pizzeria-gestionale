@@ -1,0 +1,118 @@
+/* eslint-disable @next/next/no-img-element */
+'use client';
+import { useEffect, useState } from 'react';
+import Icon from '@/components/Icon';
+import { useToast } from '@/components/providers';
+import { ErrorBox, Loading, OwnerOnly, PageTitle, Stepper } from '@/components/ui';
+import { api, useApi } from '@/lib/api';
+import { DAYS_FULL } from '@/lib/format';
+import { SALA_IMG } from '@/lib/images';
+
+const STATO = { LIBERO: 'libero', OCCUPATO: 'occupato', CONTO: 'al conto' };
+
+function Impostazioni() {
+  const toast = useToast();
+  const { data, error, loading } = useApi('/settings');
+  const { data: td, reload: reloadTables } = useApi('/tables');
+  const [f, setF] = useState(null);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    if (data && !f) setF({ ...data.settings, coperto: String(data.settings.coperto).replace('.', ',') });
+  }, [data, f]);
+
+  if ((loading && !data) || !f) return <Loading />;
+  const tables = td?.tables || [];
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  async function save(e) {
+    e.preventDefault();
+    setErr('');
+    const coperto = Number(String(f.coperto).replace(',', '.'));
+    if (!(coperto >= 0)) return setErr('Il coperto deve essere un numero (0 se non lo fai pagare).');
+    try {
+      await api('/settings', {
+        method: 'PUT',
+        body: { nomeLocale: f.nomeLocale.trim(), orarioApertura: f.orarioApertura, orarioChiusura: f.orarioChiusura, giornoChiusura: Number(f.giornoChiusura), coperto },
+      });
+      toast('Impostazioni salvate');
+    } catch (e2) {
+      setErr(e2.message);
+    }
+  }
+
+  async function tableAction(fn) {
+    try {
+      await fn();
+      reloadTables();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+  const last = tables[tables.length - 1];
+  const nextNum = tables.reduce((m, t) => Math.max(m, t.numero), 0) + 1;
+
+  return (
+    <>
+      <PageTitle icon="gear">Impostazioni</PageTitle>
+      <ErrorBox error={error} />
+      <div className="hero-img">
+        <img src={SALA_IMG} alt="La sala della pizzeria" />
+        <div><b>{f.nomeLocale}</b><span className="sm">{tables.length} tavoli · {tables.reduce((s, t) => s + t.posti, 0)} posti a sedere</span></div>
+      </div>
+      <div className="split">
+        <form className="card stack" onSubmit={save}>
+          <h2 className="h2">Locale</h2>
+          <div className="field"><label htmlFor="i-nome">Nome del locale</label><input id="i-nome" value={f.nomeLocale} onChange={set('nomeLocale')} maxLength={60} /></div>
+          <div className="frow">
+            <div className="field"><label htmlFor="i-ap">Apertura</label><input id="i-ap" type="time" value={f.orarioApertura} onChange={set('orarioApertura')} /></div>
+            <div className="field"><label htmlFor="i-ch">Chiusura</label><input id="i-ch" type="time" value={f.orarioChiusura} onChange={set('orarioChiusura')} /></div>
+          </div>
+          <div className="frow">
+            <div className="field"><label htmlFor="i-cop">Coperto (€ a persona)</label><input id="i-cop" inputMode="decimal" value={f.coperto} onChange={set('coperto')} /></div>
+            <div className="field">
+              <label htmlFor="i-rip">Giorno di chiusura</label>
+              <select id="i-rip" value={f.giornoChiusura} onChange={set('giornoChiusura')}>
+                <option value={-1}>Sempre aperto</option>
+                {DAYS_FULL.map((d, i) => <option key={d} value={i}>{d}</option>)}
+              </select>
+            </div>
+          </div>
+          {err && <div className="err" role="alert">{err}</div>}
+          <button className="btn primary" type="submit">Salva impostazioni</button>
+        </form>
+        <section className="card stack" style={{ gap: 6 }}>
+          <div className="hrow">
+            <h2 className="h2">Tavoli ({tables.length})</h2>
+            <div className="row wrap">
+              <button className="btn soft sm" disabled={!last || last.stato !== 'LIBERO'} onClick={() => tableAction(() => api(`/tables/${last.id}`, { method: 'DELETE' }))}>
+                <Icon name="minus" size={16} /> Ultimo
+              </button>
+              <button className="btn soft sm" onClick={() => tableAction(() => api('/tables', { method: 'POST', body: { numero: nextNum, posti: 4, zona: 'Sala principale' } }))}>
+                <Icon name="plus" size={16} /> Sala
+              </button>
+              <button className="btn soft sm" onClick={() => tableAction(() => api('/tables', { method: 'POST', body: { numero: nextNum, posti: 4, zona: 'Dehor' } }))}>
+                <Icon name="plus" size={16} /> Dehor
+              </button>
+            </div>
+          </div>
+          {tables.map((t) => (
+            <div key={t.id} className="esa">
+              <span>Tavolo {t.numero} <span className="sm muted">· {t.zona} · {STATO[t.stato]}</span></span>
+              <Stepper value={t.posti} min={1} max={20} label={`posti tavolo ${t.numero}`} onChange={(v) => tableAction(() => api(`/tables/${t.id}`, { method: 'PUT', body: { posti: v } }))} />
+            </div>
+          ))}
+          <p className="sm muted">Un tavolo con ordini nello storico non si può eliminare.</p>
+        </section>
+      </div>
+    </>
+  );
+}
+
+export default function ImpostazioniPage() {
+  return (
+    <OwnerOnly>
+      <Impostazioni />
+    </OwnerOnly>
+  );
+}
