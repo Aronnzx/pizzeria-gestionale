@@ -2,9 +2,9 @@
  * Dati demo: menu completo con foto, 20 tavoli (sala principale + dehor), 1 titolare, 3 dipendenti,
  * turni della settimana, magazzino, una settimana di conti chiusi e qualche tavolo aperto.
  *
- *   npm run db:seed              database vuoto → carica tutto
- *                                database già pieno → aggiorna solo menu, foto, tavoli e magazzino
- *                                (aggiunge quello che manca, non cancella e non cambia i prezzi)
+ *   npm run db:seed              database vuoto → carica tutto; database già in uso → non fa nulla
+ *   node prisma/seed.js --sync   aggiunge i piatti, le foto, i tavoli e il magazzino demo che mancano
+ *                                (non cancella e non cambia i prezzi)
  *   SEED_RESET=1 npm run db:seed cancella tutto e ricarica i dati demo
  */
 require('dotenv').config();
@@ -144,12 +144,18 @@ async function syncCatalog(prisma) {
   return added;
 }
 
-async function seed(prisma, { reset = false, quiet = false } = {}) {
+async function seed(prisma, { reset = false, quiet = false, sync = false } = {}) {
   const log = quiet ? () => {} : console.log;
   const users = await prisma.user.count();
   if (users > 0 && !reset) {
+    // Non si tocca un database già in uso: altrimenti a ogni riavvio del server
+    // ricomparirebbero i piatti o i tavoli che il titolare ha cancellato o rinominato.
+    if (!sync) {
+      log('Database già popolato: niente da fare. (npm run seed:sync aggiunge i piatti demo mancanti, SEED_RESET=1 riparte da zero)');
+      return;
+    }
     const added = await syncCatalog(prisma);
-    log(`Database già popolato: menu, foto, tavoli e magazzino aggiornati (${added} piatti nuovi). Per ripartire da zero usa SEED_RESET=1.`);
+    log(`Menu demo sincronizzato: ${added} piatti aggiunti, foto, tavoli e magazzino aggiornati.`);
     return;
   }
 
@@ -294,7 +300,7 @@ if (require.main === module) {
     process.exit(0);
   }
   const prisma = require('../src/lib/prisma');
-  seed(prisma, { reset: process.env.SEED_RESET === '1' || process.argv.includes('--reset') })
+  seed(prisma, { reset: process.env.SEED_RESET === '1' || process.argv.includes('--reset'), sync: process.argv.includes('--sync') })
     .catch((e) => {
       console.error(e);
       process.exitCode = 1;

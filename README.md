@@ -71,7 +71,7 @@ Con PostgreSQL già installato sul PC: crea un database `pizzeria` (e `pizzeria_
 | giulia@pizzeria.it | Dipendente · cucina | Cucina (filtro Cucina) |
 
 I dati demo contengono 41 piatti con foto in 8 categorie, 20 tavoli (15 in sala, 5 nel dehor, alcuni aperti o prenotati), il magazzino, i turni della settimana e una settimana di incassi.
-Se il database contiene già dei dati, all'avvio vengono solo **aggiunti** i piatti, le foto, i tavoli e il magazzino che mancano: niente viene cancellato.
+Se il database contiene già dei dati, all'avvio non viene toccato niente. Per aggiungere i piatti demo mancanti senza cancellare nulla: `npm run seed:sync`.
 Per ripartire da zero: `npm run seed:reset`.
 
 ### Comandi utili
@@ -84,6 +84,7 @@ Per ripartire da zero: `npm run seed:reset`.
 | `npm test` | test automatici del backend (usa il database `pizzeria_test`, che viene azzerato) |
 | `npm run build` | build di produzione del frontend |
 | `npm run seed:reset` | cancella tutti i dati e ricarica quelli demo |
+| `npm run seed:sync` | aggiunge i piatti, le foto, i tavoli e il magazzino demo che mancano |
 | `cd backend && npx prisma studio` | guarda e modifica il database da browser |
 | `cd backend && npx prisma migrate dev --name nome` | crea una nuova migrazione dopo aver cambiato `schema.prisma` |
 
@@ -117,7 +118,17 @@ Cose da sapere sui piani gratuiti:
 
 ---
 
-## 3. Struttura
+## 3. Backup dei dati
+
+```bash
+npm run backup:db                                          # salva tutto in backup/dati-AAAA-MM-GG_HH-MM.json
+npm run restore:db -- backup/dati-2026-11-11_12-30.json --conferma   # sostituisce i dati con quelli del file
+```
+
+Per il database online: su Render → **pizzeria-db** → **Connect** → copia l'**External Database URL** e lancia
+`DATABASE_URL="incolla-qui-l-indirizzo" npm run backup:db`. Il file contiene anche gli hash delle password: tienilo privato (la cartella `backup/` è esclusa da Git).
+
+## 4. Struttura
 
 ```
 backend/
@@ -148,7 +159,7 @@ frontend/
 docs/                       manuali per titolare e dipendenti
 ```
 
-## 4. API
+## 5. API
 
 Tutte le rotte (tranne login e `/health`) richiedono il cookie di accesso: senza rispondono **401**. Le rotte del titolare rispondono **403** a un dipendente.
 
@@ -180,7 +191,7 @@ Tutte le rotte (tranne login e `/health`) richiedono il cookie di accesso: senza
 
 Stati di un piatto: `INVIATO → IN_PREPARAZIONE → PRONTO → SERVITO`, oppure `ANNULLATO` (solo titolare). Il prezzo viene salvato nella riga d'ordine al momento dell'invio: un cambio di listino non altera i conti già aperti.
 
-## 5. Checklist sicurezza
+## 6. Checklist sicurezza
 
 - [x] Password salvate solo come hash bcrypt
 - [x] JWT in cookie `httpOnly`, `sameSite=lax`, `secure` in produzione, scadenza 8 ore
@@ -189,4 +200,4 @@ Stati di un piatto: `INVIATO → IN_PREPARAZIONE → PRONTO → SERVITO`, oppure
 - [x] Header di sicurezza con Helmet, CORS limitato a `FRONTEND_URL`
 - [x] Controllo del ruolo sempre nel backend (testato: 403 sulle rotte del titolare)
 - [x] Dipendente disattivato = non accede più, anche con un token ancora valido (testato)
-- [ ] Backup giornaliero del database: da attivare nel pannello del provider
+- [x] Backup e ripristino dei dati con `npm run backup:db` / `npm run restore:db`

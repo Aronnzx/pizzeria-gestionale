@@ -15,7 +15,10 @@
     "build": "npm run build --prefix frontend",
     "start": "concurrently -k -n api,web \"npm run start --prefix backend\" \"npm run start --prefix frontend\"",
     "test": "npm test --prefix backend",
-    "seed:reset": "cd backend && node prisma/seed.js --reset"
+    "seed:reset": "cd backend && node prisma/seed.js --reset",
+    "backup:db": "cd backend && node scripts/db-backup.js backup",
+    "restore:db": "cd backend && node scripts/db-backup.js restore",
+    "seed:sync": "cd backend && node prisma/seed.js --sync"
   },
   "devDependencies": {
     "concurrently": "9.2.1"
