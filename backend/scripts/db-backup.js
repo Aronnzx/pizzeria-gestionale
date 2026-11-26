@@ -20,11 +20,13 @@ const MODELS = [
   ['category', 'categories'],
   ['product', 'products'],
   ['table', 'tables'],
+  ['customer', 'customers'],
   ['order', 'orders'],
   ['orderItem', 'order_items'],
   ['shift', 'shifts'],
   ['notification', 'notifications'],
   ['stockItem', 'stock_items'],
+  ['customerEvent', 'customer_events'],
 ];
 
 const pad = (n) => String(n).padStart(2, '0');

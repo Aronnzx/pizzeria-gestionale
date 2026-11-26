@@ -7,6 +7,45 @@ import { useToast } from '@/components/providers';
 import { Empty, ErrorBox, Loading, Modal, PageTitle } from '@/components/ui';
 import { api, useApi } from '@/lib/api';
 import { hhmm, money } from '@/lib/format';
+import { Celebrations, TemplateThumb } from '@/components/Personality';
+import { TEMPLATES } from '@/lib/personality';
+
+/** Dopo la chiusura: feste del cliente (traguardi, abitudini) e scontrino di cortesia. */
+function ClosedModal({ order, settings, onClose }) {
+  const [t, setT] = useState(settings?.scontrinoTemplate || 'il-solito');
+  const [dedica, setDedica] = useState('');
+  const url = `/stampa/${order.id}?tipo=cortesia&t=${t}${dedica.trim() ? `&d=${encodeURIComponent(dedica.trim())}` : ''}`;
+  return (
+    <Modal title={`Conto chiuso · Tavolo ${order.table.numero}`} onClose={onClose}>
+      <div className="row between num" style={{ fontSize: 20, fontWeight: 700 }}>
+        <span>{order.pagamento === 'CARTA' ? 'Pagato con carta' : 'Pagato in contanti'}</span>
+        <span>{money(order.totale)}</span>
+      </div>
+      <Celebrations customer={order.customer} events={order.eventi} />
+      <div className="stack" style={{ gap: 8 }}>
+        <span className="tag">Scontrino di cortesia (non fiscale)</span>
+        <div className="pp-tpick" role="radiogroup" aria-label="Template dello scontrino di cortesia">
+          {TEMPLATES.map((x) => (
+            <button key={x.key} role="radio" aria-checked={t === x.key} className={t === x.key ? 'on' : ''} onClick={() => setT(x.key)}>
+              <TemplateThumb t={x} size={56} />
+              <span>{x.nome}</span>
+            </button>
+          ))}
+        </div>
+        <div className="field">
+          <label htmlFor="dedica">Dedica a mano (facoltativa)</label>
+          <input id="dedica" maxLength={60} placeholder="es. Buon compleanno!" value={dedica} onChange={(e) => setDedica(e.target.value)} />
+        </div>
+      </div>
+      <div className="row wrap">
+        <a className="btn primary" style={{ flex: 1 }} href={url} target="_blank" rel="noopener">
+          <Icon name="printer" size={18} /> Stampa scontrino di cortesia
+        </a>
+        <button className="btn soft" style={{ flex: 1 }} onClick={onClose}>Fatto</button>
+      </div>
+    </Modal>
+  );
+}
 
 function Conto() {
   const params = useSearchParams();
@@ -21,6 +60,8 @@ function Conto() {
   const { data: od, reload: reloadOrder } = useApi(sel ? `/orders/${sel.ordine.id}` : null, { interval: 5000 });
   const [closing, setClosing] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(null);
+  const { data: st } = useApi('/settings');
 
   if (loading && !data) return <Loading />;
 
@@ -41,6 +82,7 @@ function Conto() {
       const { order: o } = await api(`/orders/${order.id}/close`, { method: 'POST', body: { pagamento: closing } });
       toast(`Conto chiuso: Tavolo ${o.table.numero} · ${money(o.totale)}. Tavolo di nuovo libero.`);
       setClosing(null);
+      setDone(o);
       router.replace('/conto');
       reload();
     } catch (e) {
@@ -74,6 +116,11 @@ function Conto() {
                   <div className="bill-h">
                     <b className="h2"><Icon name="table" size={20} /> Tavolo {order.table.numero}</b>
                     <span className="sm muted">{order.coperti} coperti · aperto alle {hhmm(order.apertoIl)}</span>
+                    {order.customer && (
+                      <Link className="sm link" href={`/clienti/${order.customer.id}`}>
+                        <Icon name="people" size={15} /> {order.customer.nome}
+                      </Link>
+                    )}
                   </div>
                   {Object.values(agg).map((a) => (
                     <div className="line" key={`${a.nome}${a.p}`}>
@@ -114,6 +161,8 @@ function Conto() {
           )}
         </>
       )}
+
+      {done && <ClosedModal order={done} settings={st?.settings} onClose={() => setDone(null)} />}
 
       {closing && order && (
         <Modal title={`Chiudi conto · Tavolo ${order.table.numero}`} onClose={() => setClosing(null)}>

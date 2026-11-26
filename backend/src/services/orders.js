@@ -5,6 +5,7 @@ const { getSettings } = require('./settings');
 const orderInclude = {
   table: true,
   user: { select: { id: true, nome: true } },
+  customer: { select: { id: true, nome: true } },
   items: { include: { product: { select: { id: true, nome: true, immagine: true } } }, orderBy: [{ inviatoIl: 'asc' }, { id: 'asc' }] },
 };
 
@@ -136,6 +137,23 @@ async function requestBill(orderId) {
   return withTotals(await loadOrder(orderId));
 }
 
+/** Collega (o scollega con null) un cliente abituale alla comanda aperta. */
+async function setCustomer(orderId, customerId) {
+  const order = await loadOrder(orderId);
+  assertOpen(order);
+  if (customerId !== null) {
+    const c = await prisma.customer.findUnique({ where: { id: customerId } });
+    if (!c) throw new HttpError(404, 'Cliente non trovato');
+    const other = await prisma.order.findFirst({
+      where: { customerId, stato: 'APERTO', id: { not: orderId } },
+      include: { table: { select: { numero: true } } },
+    });
+    if (other) throw new HttpError(409, `${c.nome} è già collegato al tavolo ${other.table.numero}`);
+  }
+  await prisma.order.update({ where: { id: orderId }, data: { customerId } });
+  return withTotals(await loadOrder(orderId));
+}
+
 /** Chiude il conto: salva totale e pagamento, libera il tavolo. */
 async function closeOrder(orderId, pagamento) {
   const s = await getSettings();
@@ -150,7 +168,10 @@ async function closeOrder(orderId, pagamento) {
     await tx.table.update({ where: { id: order.tableId }, data: { stato: 'LIBERO' } });
     return order.id;
   });
-  return withTotals(await loadOrder(id));
+  const closed = await withTotals(await loadOrder(id));
+  // Pizza Personality: traguardi e abitudini nuove del cliente (si festeggiano una volta sola)
+  const eventi = closed.customerId ? await require('./personality').recordEvents(closed.customerId) : [];
+  return { ...closed, eventi };
 }
 
 /** Annulla l'apertura di un tavolo rimasto senza piatti (aperto per errore). */
@@ -175,5 +196,6 @@ module.exports = {
   setCoperti,
   requestBill,
   closeOrder,
+  setCustomer,
   discardEmpty,
 };

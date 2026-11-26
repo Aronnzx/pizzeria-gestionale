@@ -9,14 +9,16 @@ Su computer il menu è a sinistra, su telefono in basso (Dashboard, Tavoli, Coma
 
 Flusso completo: il cameriere apre il tavolo → prende la comanda (con note) → la cucina la vede in coda per reparto → segna "pronto" e la sala riceve l'avviso → si serve → si chiude il conto e il tavolo torna libero.
 
+**Pizza Personality** (vedi sezione 4b): clienti abituali con avatar 3D, abitudini osservate, "il solito" in un tocco, traguardi a 5 e 10 visite e lo **Studio Scontrini** per stampare uno scontrino di cortesia simpatico (non fiscale).
+
 | Parte | Tecnologia |
 |---|---|
 | Frontend | Next.js 15 (React 19), cartella `frontend/` |
 | Backend | Node.js + Express 5, API REST, cartella `backend/` |
-| Database | PostgreSQL + Prisma ORM (9 tabelle) |
+| Database | PostgreSQL + Prisma ORM (12 tabelle) |
 | Accesso | JWT in cookie httpOnly (8 ore), password con bcrypt |
 | Sicurezza | Zod su ogni input, Helmet, CORS, limite tentativi di login, controllo ruolo nel backend |
-| Test | Jest + Supertest (51 test su permessi, flusso completo, magazzino e prenotazioni) |
+| Test | Jest + Supertest (65 test su permessi, flusso completo, magazzino, prenotazioni e Pizza Personality) |
 
 ---
 
@@ -159,6 +161,23 @@ frontend/
 docs/                       manuali per titolare e dipendenti
 ```
 
+## 4b. Pizza Personality e Studio Scontrini
+
+Solo per il personale (titolare e dipendenti); i dati restano nel database del locale.
+
+- **Clienti** (menu laterale o *Altro*): profili dei clienti che hanno **accettato** di essere ricordati (senza la spunta del consenso il profilo non si crea). Nome, telefono e nota facoltativi; niente dati sensibili.
+- **Nella comanda**: "Cliente abituale?" → cerca per nome o telefono (o crea il profilo) → appare **Bentornato!** con le abitudini e il pulsante **Aggiungi il solito**, che mette i piatti nella bozza (si possono togliere prima di inviare).
+- **Regole** (nel file `backend/src/services/personality.js`):
+  - visita = un conto chiuso collegato al cliente;
+  - abitudine = un piatto in almeno 3 visite e in almeno metà delle visite;
+  - traguardi a 5 e 10 visite; ogni traguardo o abitudine nuova si festeggia **una volta sola** (alla chiusura del conto);
+  - avatar automatico: Leggenda della pizzeria (10 visite) → abitudine più forte (Capitano Diavola, Re della Margherita, Maestro delle olive) → Esploratore del menu (8 piatti diversi) → Amico del forno (5 visite) → Nuovo esploratore. Dalla scheda si può scegliere a mano un titolo già guadagnato.
+- **Studio Scontrini**: 7 template (Il solito ma speciale, Missione pizza, Pizza Royal, Duello col forno, Pizzeria Cinema, Minimal, Personalizzato). Il titolare sceglie il predefinito e cambia titolo e messaggio. Dopo "Chiudi conto" si stampa lo **scontrino di cortesia** con prezzi veri, una dedica facoltativa e l'illustrazione in bianco e nero. Non è un documento fiscale e non stampa avatar o soprannomi.
+- **Animazioni** brevi (entrata, saluto, festa del traguardo): si spengono da Studio Scontrini o con "riduci movimento" del sistema.
+- **Render 3D**: `frontend/public/img/personality/` (WebP 128/256/512 px e versioni da stampa in `print/`). I render di Pizzeria Cinema e Minimal non ci sono ancora: quei template usano un disegno semplice.
+- **Tocco personale**: ogni cliente può avere un *titolo personale* (es. "Ambasciatrice della Pizza-Sushi"), il *piatto preferito* detto da lui (anche se non è nel menù: l'app lo fa notare con garbo) e un *ritratto* 3D al posto della mascotte. I ritratti sono in `frontend/public/img/personality/ritratti/` e si registrano in `RITRATTI` (backend `services/personality.js` e frontend `lib/personality.js`). Il titolo personale non viene mai stampato.
+- **Clienti demo**: 9 profili con visite passate (tra cui Sara, al tavolo 12, che ordina la Margherita sperando nel sushi), caricati una volta sola anche su un database già in uso (se li cancelli non tornano).
+
 ## 5. API
 
 Tutte le rotte (tranne login e `/health`) richiedono il cookie di accesso: senza rispondono **401**. Le rotte del titolare rispondono **403** a un dipendente.
@@ -188,6 +207,10 @@ Tutte le rotte (tranne login e `/health`) richiedono il cookie di accesso: senza
 | `GET /shifts/me` / `GET`, `POST`, `PUT`, `DELETE /shifts` | tutti / titolare | turni |
 | `GET /settings` / `PUT /settings` | tutti / titolare | orari, coperto, nome locale |
 | `GET /notifications`, `POST /notifications/read` | tutti | avvisi "pronto" alla sala |
+| `GET /customers?q=`, `POST /customers`, `GET`, `PATCH /customers/:id` | tutti | Pizza Personality: clienti, scheda con abitudini e titoli (creazione solo con `consenso: true`) |
+| `POST /customers/:id/events/seen` | tutti | traguardi e abitudini già festeggiati |
+| `DELETE /customers/:id` | titolare | cancella il profilo (gli ordini restano, senza nome) |
+| `PATCH /orders/:id/customer` | tutti | collega o scollega il cliente al tavolo |
 
 Stati di un piatto: `INVIATO → IN_PREPARAZIONE → PRONTO → SERVITO`, oppure `ANNULLATO` (solo titolare). Il prezzo viene salvato nella riga d'ordine al momento dell'invio: un cambio di listino non altera i conti già aperti.
 

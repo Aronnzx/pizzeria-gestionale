@@ -44,6 +44,7 @@ app.use('/shifts', require('./routes/shifts'));
 app.use('/settings', require('./routes/settings'));
 app.use('/notifications', require('./routes/notifications'));
 app.use('/stock', require('./routes/stock'));
+app.use('/customers', require('./routes/customers'));
 
 app.use(notFound);
 app.use(errorHandler);

@@ -7,6 +7,9 @@ const { getSettings } = require('../services/settings');
 
 router.use(auth);
 
+// template dello Studio Scontrini (testi e immagini sono nel frontend)
+const TEMPLATE = ['il-solito', 'missione-pizza', 'pizza-royal', 'duello-forno', 'pizzeria-cinema', 'minimal', 'custom'];
+
 const ora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'formato HH:MM');
 
 // GET /settings (tutti: serve per il coperto e il nome del locale)
@@ -23,6 +26,16 @@ router.put(
       orarioChiusura: ora.optional(),
       giornoChiusura: z.number().int().min(-1).max(6).optional(),
       coperto: z.coerce.number().min(0).max(50).optional(),
+      // Pizza Personality
+      animazioni: z.boolean().optional(),
+      scontrinoTemplate: z.enum(TEMPLATE).optional(),
+      scontrinoImmagine: z.boolean().optional(),
+      scontrinoTesti: z
+        .record(
+          z.enum(TEMPLATE),
+          z.object({ titolo: z.string().trim().max(40).optional(), messaggio: z.string().trim().max(240).optional() }),
+        )
+        .optional(),
     }),
   ),
   async (req, res) => {

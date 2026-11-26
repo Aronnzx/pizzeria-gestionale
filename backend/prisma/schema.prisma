@@ -1,4 +1,4 @@
-// Schema del gestionale pizzeria: le 9 tabelle della Fase 5 + magazzino
+// Schema del gestionale pizzeria: le 9 tabelle della Fase 5 + magazzino + Pizza Personality (clienti)
 
 generator client {
   provider   = "prisma-client-js"
@@ -45,6 +45,11 @@ enum StatoPiatto {
 enum Pagamento {
   CONTANTI
   CARTA
+}
+
+enum TipoEvento {
+  TRAGUARDO
+  ABITUDINE
 }
 
 model User {
@@ -117,10 +122,14 @@ model Order {
   pagamento Pagamento?
   apertoIl  DateTime    @default(now())
   chiusoIl  DateTime?
+  // cliente abituale seduto al tavolo (facoltativo): se il profilo viene cancellato l'ordine resta
+  customerId Int?
+  customer   Customer?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
   items     OrderItem[]
 
   @@index([tableId, stato])
   @@index([stato, chiusoIl])
+  @@index([customerId])
   @@map("orders")
 }
 
@@ -176,8 +185,56 @@ model Settings {
   // 0 = lunedì ... 6 = domenica, -1 = sempre aperto
   giornoChiusura Int     @default(0)
   coperto        Decimal @default(2) @db.Decimal(6, 2)
+  // Pizza Personality
+  animazioni        Boolean @default(true)
+  scontrinoTemplate String  @default("il-solito")
+  scontrinoImmagine Boolean @default(true)
+  // titoli e messaggi personalizzati dei template: { "pizza-royal": { "titolo": "...", "messaggio": "..." } }
+  scontrinoTesti    Json    @default("{}")
+  // i clienti demo si caricano una volta sola: se il titolare li cancella non tornano
+  clientiDemo       Boolean @default(false)
 
   @@map("settings")
+}
+
+// Pizza Personality: clienti abituali che hanno accettato di essere ricordati (solo per il personale)
+model Customer {
+  id       Int             @id @default(autoincrement())
+  // come lo chiama il personale, es. "Giorgio B."
+  nome     String
+  telefono String          @default("")
+  note     String          @default("")
+  // avatar scelto a mano dal personale; null = scelto in automatico dalle abitudini
+  avatar   String?
+  // ritratto personalizzato (immagine in frontend/public/img/personality/ritratti), "" = nessuno
+  ritratto        String  @default("")
+  // titolo scelto dal personale (es. "Ambasciatrice della Pizza-Sushi"); vuoto = titolo automatico
+  titoloPersonale String  @default("")
+  // piatto preferito detto dal cliente, anche se non è nel menù
+  preferito       String  @default("")
+  consenso Boolean         @default(false)
+  creatoIl DateTime        @default(now())
+  orders   Order[]
+  events   CustomerEvent[]
+
+  @@index([nome])
+  @@map("customers")
+}
+
+// Traguardi e abitudini scoperte: una riga per evento, così la festa si vede una volta sola
+model CustomerEvent {
+  id         Int        @id @default(autoincrement())
+  customerId Int
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tipo       TipoEvento
+  // "5" / "10" per i traguardi, id del piatto o "olive" per le abitudini
+  chiave     String
+  titolo     String
+  creatoIl   DateTime   @default(now())
+  vistoIl    DateTime?
+
+  @@unique([customerId, tipo, chiave])
+  @@map("customer_events")
 }
 
 // Magazzino: scorte di ingredienti e materiali

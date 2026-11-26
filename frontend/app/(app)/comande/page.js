@@ -50,6 +50,7 @@ export default function ComandePage() {
                   <span className="pill off">{t.ordine.piatti} piatti</span>
                   {t.ordine.inCucina > 0 && <span className="pill warn">{t.ordine.inCucina} in cucina</span>}
                   {t.ordine.pronti.length > 0 && <span className="pill ok">{t.ordine.pronti.length} pronti</span>}
+                  {t.ordine.cliente && <span className="pill warn"><Icon name="people" size={13} /> {t.ordine.cliente.nome}</span>}
                 </div>
                 <div className="frow">
                   <Link className="btn ghost" href={`/comanda/${t.id}`}><Icon name="cloche" size={18} /> Comanda</Link>

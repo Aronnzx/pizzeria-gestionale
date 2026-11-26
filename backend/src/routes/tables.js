@@ -16,7 +16,10 @@ router.get('/', async (req, res) => {
     include: {
       orders: {
         where: { stato: 'APERTO' },
-        include: { items: { include: { product: { select: { nome: true, immagine: true } } } } },
+        include: {
+          items: { include: { product: { select: { nome: true, immagine: true } } } },
+          customer: { select: { id: true, nome: true } },
+        },
       },
     },
   });
@@ -34,6 +37,7 @@ router.get('/', async (req, res) => {
         ordine: {
           id: o.id,
           coperti: o.coperti,
+          cliente: o.customer,
           apertoIl: o.apertoIl,
           piatti: live.reduce((s, i) => s + i.quantita, 0),
           inCucina: live.filter((i) => ['INVIATO', 'IN_PREPARAZIONE'].includes(i.stato)).reduce((s, i) => s + i.quantita, 0),

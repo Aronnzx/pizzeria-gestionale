@@ -8,6 +8,8 @@ import { useApi } from '@/lib/api';
 import { SALA_IMG } from '@/lib/images';
 
 const OWNER = [
+  ['/clienti', 'people', 'Clienti', 'Abitudini e traguardi'],
+  ['/scontrini', 'receipt', 'Studio Scontrini', 'Scontrino di cortesia'],
   ['/menu', 'book', 'Menù', 'Piatti, prezzi, foto'],
   ['/magazzino', 'box', 'Magazzino', 'Scorte e riordini'],
   ['/conto', 'receipt', 'Conto', 'Chiudi e stampa'],
@@ -18,6 +20,8 @@ const OWNER = [
   ['/profilo', 'user', 'Profilo', 'Password ed esci'],
 ];
 const STAFF = [
+  ['/clienti', 'people', 'Clienti', 'Abitudini e il solito'],
+  ['/scontrini', 'receipt', 'Studio Scontrini', 'Template di cortesia'],
   ['/menu', 'book', 'Menù', 'Piatti e disponibilità'],
   ['/magazzino', 'box', 'Magazzino', 'Scorte'],
   ['/conto', 'receipt', 'Conto', 'Chiudi e stampa'],

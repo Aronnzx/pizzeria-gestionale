@@ -54,6 +54,15 @@ router.patch('/:id', validate(z.object({ coperti: z.number().int().min(1).max(40
   res.json({ order: await orders.setCoperti(idParam(req), req.body.coperti) });
 });
 
+// PATCH /orders/:id/customer: collega o scollega il cliente abituale seduto al tavolo
+router.patch(
+  '/:id/customer',
+  validate(z.object({ customerId: z.number().int().positive().nullable() })),
+  async (req, res) => {
+    res.json({ order: await orders.setCustomer(idParam(req), req.body.customerId) });
+  },
+);
+
 // DELETE /orders/:id: libera un tavolo aperto per errore (solo se vuoto)
 router.delete('/:id', async (req, res) => {
   await orders.discardEmpty(idParam(req));

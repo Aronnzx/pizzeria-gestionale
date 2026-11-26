@@ -6,6 +6,9 @@
  *   node prisma/seed.js --sync   aggiunge i piatti, le foto, i tavoli e il magazzino demo che mancano
  *                                (non cancella e non cambia i prezzi)
  *   SEED_RESET=1 npm run db:seed cancella tutto e ricarica i dati demo
+ *
+ * Pizza Personality: i clienti demo (con le loro visite passate) si aggiungono anche a un database
+ * già in uso, ma una volta sola (impostazione clientiDemo): se il titolare li cancella non tornano.
  */
 require('dotenv').config();
 const bcrypt = require('bcryptjs');
@@ -98,6 +101,86 @@ const STOCK = [
   ['Vino Aglianico', 'Bevande', 'bottiglie', 10, 6],
 ];
 
+// Clienti demo di Pizza Personality: [nome, telefono, note, coperti, visite (dalla più vecchia)]
+const B = 'Birra alla spina 0,4 l';
+const A = 'Acqua 0,75 l';
+const C = 'Coca-Cola 33 cl';
+const V = 'Calice di vino rosso';
+const CLIENTI = [
+  ['Giorgio B.', '333 1234567', 'Ama il tavolo vicino alla finestra', 2, [
+    ['Margherita', B], ['Margherita', 'Supplì', B], ['Bufalina', B], ['Margherita', B], ['Margherita', 'Supplì', B], ['Diavola', B],
+    ['Margherita', B], ['Margherita', 'Tiramisù', B], ['Bufalina', B], ['Margherita', B], ['Margherita', 'Supplì', B],
+  ]],
+  ['Silvia M.', '347 2345678', '', 2, [['Diavola', C], ['Diavola', 'Patatine fritte', C], ['Diavola', C], ['Diavola', 'Patatine fritte', C]]],
+  ['Paolo T.', '', '', 1, [['Margherita', A], ['Margherita', A], ['Margherita', 'Tiramisù', A]]],
+  ['Elena C.', '328 3456789', 'Preferisce il dehor', 2, [['Capricciosa', B], ['Quattro stagioni', B], ['Tagliere misto', 'Margherita', B], ['Capricciosa', B]]],
+  ['Luca F.', '', '', 1, [
+    ['Bufalina', 'Supplì', V], ['Spaghetti alla carbonara', 'Tiramisù', V], ['Ortolana', 'Frittura di calamari', 'Panna cotta', V],
+    ['Tagliata di manzo', 'Bruschetta', 'Crudo, rucola e grana', V],
+  ]],
+  ['Anna R.', '', '', 3, [['Bufalina', 'Bruschetta', A], ['Marinara', 'Supplì', C], ['Bufalina', 'Tiramisù', A], ['Marinara', 'Arancini', V], ['Funghi', 'Supplì', A]]],
+  ['Davide L.', '340 4567890', '', 2, [['Prosciutto e funghi', B], ['Prosciutto e funghi', 'Patatine fritte', B]]],
+  ['Marta S.', '', '', 2, [['Margherita', A]]],
+  // un piatto può avere una nota: ['Margherita', 'nota']
+  ['Sara', '', 'Chiede ogni volta la pizza con il sushi sopra. Il pizzaiolo dice di no, lei torna lo stesso: è amore.', 1, [
+    [['Margherita', 'Con il sushi sopra: richiesta respinta'], A],
+    [['Margherita', 'Allora con il salmone crudo? No.'], A],
+    [['Margherita', 'Almeno le bacchette?'], A],
+    [['Margherita', 'Wasabi al posto del basilico: il pizzaiolo si è seduto'], A],
+  ], { ritratto: 'sara', titoloPersonale: 'Ambasciatrice della Pizza-Sushi', preferito: 'Pizza con il sushi' }],
+];
+
+/**
+ * Crea i clienti demo con le visite passate (tutte ad almeno 8 giorni fa: i report della settimana non cambiano).
+ * Restituisce { nome: cliente }.
+ */
+async function seedCustomers(prisma, { userId } = {}) {
+  const { recordEvents } = require('../src/services/personality');
+  const s = await prisma.settings.findUnique({ where: { id: 1 } });
+  const coperto = Number(s?.coperto ?? 2);
+  const P = Object.fromEntries((await prisma.product.findMany()).map((p) => [p.nome, p]));
+  const tables = await prisma.table.findMany({ orderBy: { numero: 'asc' } });
+  const waiter = userId || (await prisma.user.findFirst({ orderBy: { id: 'asc' } }))?.id;
+  if (!tables.length || !waiter) return {};
+  const out = {};
+  for (const [ci, [nome, telefono, note, coperti, visite, extra = {}]] of CLIENTI.entries()) {
+    const customer = await prisma.customer.create({ data: { nome, telefono, note, consenso: true, ...extra } });
+    out[nome] = customer;
+    for (const [vi, piatti] of visite.entries()) {
+      const items = piatti.map((x) => (Array.isArray(x) ? x : [x, ''])).filter(([n]) => P[n]);
+      if (!items.length) continue;
+      const day = new Date();
+      day.setDate(day.getDate() - 8 - (visite.length - 1 - vi) * 7 - ci);
+      day.setHours(20, 0, 0, 0);
+      if ((day.getDay() + 6) % 7 === 0) day.setDate(day.getDate() - 1); // lunedì chiuso
+      const close = new Date(day.getTime() + 75 * 60000);
+      const lines = items.map(([n, nota]) => [P[n], P[n].reparto === 'BAR' ? coperti : n === 'Supplì' ? 2 : P[n].reparto === 'FORNO' ? coperti : 1, nota]);
+      const totale = lines.reduce((t, [p, q]) => t + Number(p.prezzo) * q, 0) + coperti * coperto;
+      await prisma.order.create({
+        data: {
+          tableId: tables[(ci * 3 + vi) % tables.length].id,
+          userId: waiter,
+          customerId: customer.id,
+          stato: 'CHIUSO',
+          coperti,
+          totale,
+          pagamento: vi % 2 ? 'CONTANTI' : 'CARTA',
+          apertoIl: day,
+          chiusoIl: close,
+          items: {
+            create: lines.map(([p, q, nota]) => ({
+              productId: p.id, quantita: q, note: nota, prezzoUnitario: p.prezzo, reparto: p.reparto, stato: 'SERVITO', inviatoIl: day,
+            })),
+          },
+        },
+      });
+    }
+    await recordEvents(customer.id, { seen: true }); // le feste del passato sono già state fatte
+  }
+  await prisma.settings.update({ where: { id: 1 }, data: { clientiDemo: true } });
+  return out;
+}
+
 // generatore pseudo-casuale ripetibile
 function rng(seed) {
   return () => {
@@ -150,6 +233,11 @@ async function seed(prisma, { reset = false, quiet = false, sync = false } = {})
   if (users > 0 && !reset) {
     // Non si tocca un database già in uso: altrimenti a ogni riavvio del server
     // ricomparirebbero i piatti o i tavoli che il titolare ha cancellato o rinominato.
+    const settings = await prisma.settings.findUnique({ where: { id: 1 } });
+    if (settings && !settings.clientiDemo && (await prisma.customer.count()) === 0) {
+      const added = await seedCustomers(prisma);
+      log(`Pizza Personality: ${Object.keys(added).length} clienti demo aggiunti (una volta sola).`);
+    }
     if (!sync) {
       log('Database già popolato: niente da fare. (npm run seed:sync aggiunge i piatti demo mancanti, SEED_RESET=1 riparte da zero)');
       return;
@@ -160,8 +248,10 @@ async function seed(prisma, { reset = false, quiet = false, sync = false } = {})
   }
 
   await prisma.notification.deleteMany();
+  await prisma.customerEvent.deleteMany();
   await prisma.orderItem.deleteMany();
   await prisma.order.deleteMany();
+  await prisma.customer.deleteMany();
   await prisma.shift.deleteMany();
   await prisma.product.deleteMany();
   await prisma.category.deleteMany();
@@ -276,11 +366,18 @@ async function seed(prisma, { reset = false, quiet = false, sync = false } = {})
     [11, 4, 41, 'OCCUPATO', [item('Marinara', 3, 'IN_PREPARAZIONE', 9), item('Arancini', 2, 'SERVITO', 30), item('Birra alla spina 0,4 l', 4, 'SERVITO', 35)]],
     [15, 8, 60, 'CONTO', [item('Capricciosa', 2, 'SERVITO', 45), item('Margherita', 3, 'SERVITO', 45), item('Quattro Formaggi', 2, 'SERVITO', 45), item('Frittura di calamari', 1, 'SERVITO', 50), item('Calice di vino rosso', 4, 'SERVITO', 55), item('Tiramisù', 2, 'SERVITO', 10)]],
     [17, 2, 15, 'OCCUPATO', [item('Caprese', 1, 'IN_PREPARAZIONE', 5), item('Acqua 0,75 l', 1, 'SERVITO', 12)]],
+    [12, 1, 14, 'OCCUPATO', [item('Margherita', 1, 'INVIATO', 6, 'Con il sushi sopra. Sì, di nuovo.'), item('Acqua 0,75 l', 1, 'SERVITO', 12)]],
   ];
   for (const [num, coperti, m, stato, items] of open) {
     await prisma.table.update({ where: { id: T(num).id }, data: { stato } });
     await prisma.order.create({ data: { tableId: T(num).id, userId: marco.id, coperti, apertoIl: ago(m), items: { create: items } } });
   }
+  // Pizza Personality: clienti abituali già seduti ai tavoli 2, 7 e 12
+  const clienti = await seedCustomers(prisma, { userId: marco.id });
+  for (const [num, nome] of [[2, 'Giorgio B.'], [7, 'Silvia M.'], [12, 'Sara']]) {
+    if (clienti[nome]) await prisma.order.updateMany({ where: { tableId: T(num).id, stato: 'APERTO' }, data: { customerId: clienti[nome].id } });
+  }
+
   // Prenotazioni della serata
   await prisma.table.update({ where: { id: T(5).id }, data: { riservatoAlle: '20:30', riservatoNome: 'Ferri' } });
   await prisma.table.update({ where: { id: T(13).id }, data: { riservatoAlle: '21:00', riservatoNome: 'Colombo' } });
@@ -291,7 +388,7 @@ async function seed(prisma, { reset = false, quiet = false, sync = false } = {})
   log(`  dipendenti: ${marco.email} (sala), ${luca.email} (forno), ${giulia.email} (cucina)`);
 }
 
-module.exports = { seed, syncCatalog };
+module.exports = { seed, syncCatalog, seedCustomers };
 
 if (require.main === module) {
   // In produzione i dati demo si caricano solo se richiesto esplicitamente (SEED_DEMO=1)

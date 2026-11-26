@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import Icon from '@/components/Icon';
 import { Thumb } from '@/components/Photo';
+import { CustomerPicker, CustomerStrip, WelcomeBack } from '@/components/Personality';
 import { useToast } from '@/components/providers';
 import { ErrorBox, Loading, PageTitle, StatePill, Stepper } from '@/components/ui';
 import { api, useApi } from '@/lib/api';
@@ -36,7 +37,13 @@ export default function ComandaPage() {
   const [cat, setCat] = useState(null);
   const [lines, setLines] = useState({});
   const [busy, setBusy] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [welcome, setWelcome] = useState(null);
   const order = data?.order;
+  // Pizza Personality: profilo del cliente abituale seduto al tavolo
+  const cid = order?.customer?.id;
+  const { data: cp, reload: reloadCp } = useApi(cid ? `/customers/${cid}` : null);
+  const customer = cid && cp?.customer?.id === cid ? cp.customer : null;
 
   useEffect(() => {
     if (order?.id) setLines(loadDraft(order.id));
@@ -74,6 +81,34 @@ export default function ComandaPage() {
       saveDraft(order.id, next);
       return next;
     });
+  }
+
+  // "il solito": aggiunge i piatti alla bozza (si possono sempre togliere prima di inviare)
+  function addSolito(list) {
+    const ok = list.filter((i) => byId.get(i.productId)?.disponibile);
+    ok.forEach((i) => setLine(i.productId, { q: (lines[i.productId]?.q || 0) + i.quantita }));
+    setWelcome(null);
+    if (ok.length) toast(`Aggiunto: ${ok.map((i) => `${i.quantita} × ${byId.get(i.productId).nome}`).join(', ')}. Controlla e invia.`);
+  }
+
+  async function linkCustomer(c) {
+    setPicker(false);
+    try {
+      await api(`/orders/${order.id}/customer`, { method: 'PATCH', body: { customerId: c.id } });
+      const { customer: full } = await api(`/customers/${c.id}`);
+      setWelcome(full);
+      reload();
+      reloadCp();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  async function unlinkCustomer() {
+    if (await act(`/orders/${order.id}/customer`, 'PATCH', { customerId: null })) {
+      toast(`${customer?.nome || 'Cliente'} scollegato dal tavolo`);
+      reload();
+    }
   }
 
   const draft = Object.entries(lines).filter(([pid, l]) => l.q > 0 && byId.has(Number(pid)));
@@ -121,12 +156,19 @@ export default function ComandaPage() {
           <Link className="back" href="/comande" aria-label="Torna alle comande"><Icon name="back" size={20} /></Link>
           <h1 className="h1" style={{ fontSize: 22 }}>Comanda</h1>
           <span className="pill tnum">Tavolo {order.table.numero}</span>
+          {!order.customer && (
+            <button className="btn ghost sm" onClick={() => setPicker(true)}>
+              <Icon name="people" size={17} /> Cliente abituale?
+            </button>
+          )}
         </div>
         <div className="row">
           <span className="sm muted">Coperti</span>
           <Stepper value={order.coperti} min={1} max={40} label="coperti" onChange={async (v) => (await act(`/orders/${order.id}`, 'PATCH', { coperti: v })) && reload()} />
         </div>
       </div>
+
+      {customer && <CustomerStrip c={customer} onSolito={addSolito} onUnlink={unlinkCustomer} onOpen={() => setWelcome(customer)} />}
 
       <div className="split">
         <div>
@@ -237,6 +279,9 @@ export default function ComandaPage() {
           <Icon name="chef" size={22} /> {busy ? 'Invio…' : 'Invia in cucina'}
         </button>
       </div>
+
+      {picker && <CustomerPicker onPick={linkCustomer} onClose={() => setPicker(false)} />}
+      {welcome && <WelcomeBack c={welcome} onClose={() => setWelcome(null)} onSolito={addSolito} products={products} />}
     </>
   );
 }

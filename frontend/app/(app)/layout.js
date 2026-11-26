@@ -15,8 +15,10 @@ const OWNER_NAV = [
   ['/tavoli', 'table', 'Tavoli', 'pronti', 'all'],
   ['/comande', 'clipboard', 'Comande', 'comande', 'all'],
   ['/cucina', 'chef', 'Cucina', 'coda', 'all'],
+  ['/clienti', 'people', 'Clienti', null, 'side'],
   ['/menu', 'book', 'Menù', null, 'side'],
   ['/magazzino', 'box', 'Magazzino', null, 'side'],
+  ['/scontrini', 'receipt', 'Studio Scontrini', null, 'side'],
   ['/report', 'report', 'Report', null, 'side'],
   ['/dipendenti', 'users', 'Personale', null, 'side'],
   ['/impostazioni', 'gear', 'Impostazioni', null, 'side'],
@@ -27,13 +29,15 @@ const STAFF_NAV = [
   ['/tavoli', 'table', 'Tavoli', 'pronti', 'all'],
   ['/comande', 'clipboard', 'Comande', 'comande', 'all'],
   ['/cucina', 'chef', 'Cucina', 'coda', 'all'],
+  ['/clienti', 'people', 'Clienti', null, 'side'],
   ['/menu', 'book', 'Menù', null, 'side'],
   ['/magazzino', 'box', 'Magazzino', null, 'side'],
+  ['/scontrini', 'receipt', 'Studio Scontrini', null, 'side'],
   ['/turni', 'cal', 'Turni', null, 'side'],
   ['/altro', 'dots', 'Altro', null, 'mobile'],
 ];
 // pagine raggiungibili dalla voce "Altro" sul telefono
-const ALTRO = ['/altro', '/menu', '/magazzino', '/report', '/dipendenti', '/turni', '/impostazioni', '/profilo', '/conto'];
+const ALTRO = ['/altro', '/clienti', '/scontrini', '/menu', '/magazzino', '/report', '/dipendenti', '/turni', '/impostazioni', '/profilo', '/conto'];
 
 function Bell() {
   const { data, reload } = useApi('/notifications', { interval: 10000 });
@@ -148,7 +152,7 @@ export default function AppLayout({ children }) {
   const [first, ...rest] = nome.split(' ');
 
   return (
-    <div className="shell">
+    <div className={`shell ${s?.settings.animazioni === false ? 'still' : ''}`}>
       <header className="top">
         <Link href="/dashboard" className="brand" aria-label="Dashboard">
           <Logo width={50} />
