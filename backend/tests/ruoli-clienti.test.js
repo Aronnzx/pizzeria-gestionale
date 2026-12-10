@@ -15,11 +15,12 @@ let sala;
 let cassa;
 let pizzeria;
 let cucina;
+let bar;
 let cliente;
 
 beforeAll(async () => {
-  [owner, sala, cassa, pizzeria, cucina, cliente] = await Promise.all(
-    ['titolare', 'marco', 'cassa', 'luca', 'giulia', 'cliente'].map((n) => login(`${n}@pizzeria.it`)),
+  [owner, sala, cassa, pizzeria, cucina, bar, cliente] = await Promise.all(
+    ['titolare', 'marco', 'cassa', 'luca', 'giulia', 'bar', 'cliente'].map((n) => login(`${n}@pizzeria.it`)),
   );
 });
 
@@ -46,7 +47,7 @@ describe('Menù pubblico (senza login)', () => {
   });
 });
 
-describe('Ruoli: pizzeria e cucina vedono solo la propria coda', () => {
+describe('Ruoli: pizzeria, cucina e bar vedono solo la propria coda, senza modificarla', () => {
   test.each([
     ['get', '/tables'],
     ['get', '/products'],
@@ -56,8 +57,8 @@ describe('Ruoli: pizzeria e cucina vedono solo la propria coda', () => {
     ['get', '/stock'],
     ['post', '/tables/1/orders'],
     ['post', '/orders/1/items'],
-  ])('pizzeria: %s %s → 403', async (method, url) => {
-    await pizzeria[method](url).send({}).expect(403);
+  ])('pizzeria, cucina e bar: %s %s → 403', async (method, url) => {
+    for (const agent of [pizzeria, cucina, bar]) await agent[method](url).send({}).expect(403);
   });
 
   test('la coda della pizzeria contiene solo il forno, anche chiedendo un altro reparto', async () => {
@@ -68,41 +69,66 @@ describe('Ruoli: pizzeria e cucina vedono solo la propria coda', () => {
     expect(items.every((i) => i.reparto === 'FORNO')).toBe(true);
   });
 
+  test('il bar vede solo le bevande', async () => {
+    const res = await bar.get('/kitchen/queue?reparto=FORNO').expect(200);
+    expect(res.body.reparto).toBe('BAR');
+    const items = res.body.batches.flatMap((b) => b.items);
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((i) => i.reparto === 'BAR')).toBe(true);
+  });
+
   test('la cucina vede solo la cucina', async () => {
     const res = await cucina.get('/kitchen/queue?reparto=TUTTI').expect(200);
     expect(res.body.reparto).toBe('CUCINA');
     expect(res.body.batches.flatMap((b) => b.items).every((i) => i.reparto === 'CUCINA')).toBe(true);
   });
 
-  test('segnare pronto: solo i piatti del proprio reparto, mai "servito"', async () => {
+  test('un ordine con pizza, primo, bevanda e dolce si smista nelle tre code; solo la sala cambia gli stati', async () => {
     const table = await prisma.table.findFirst({ where: { stato: 'LIBERO', riservatoAlle: null }, orderBy: { numero: 'desc' } });
     const open = await sala.post(`/tables/${table.id}/orders`).send({ coperti: 2 }).expect(201);
-    const [pizza, primo] = [await product('Margherita'), await product('Spaghetti al pomodoro')];
-    const r = await sala.post(`/orders/${open.body.order.id}/items`).send({ items: [{ productId: pizza.id, quantita: 1 }, { productId: primo.id, quantita: 1 }] }).expect(201);
-    const p = r.body.order.items.find((i) => i.productId === pizza.id);
-    const c = r.body.order.items.find((i) => i.productId === primo.id);
+    const [pizza, primo, bibita, dolce] = await Promise.all(['Margherita', 'Spaghetti al pomodoro', 'Aranciata 33 cl', 'Cannolo siciliano'].map(product));
+    const r = await sala
+      .post(`/orders/${open.body.order.id}/items`)
+      .send({ items: [pizza, primo, bibita, dolce].map((x) => ({ productId: x.id, quantita: 1 })) })
+      .expect(201);
+    const riga = (x) => r.body.order.items.find((i) => i.productId === x.id);
+    const [p, c, b, d] = [riga(pizza), riga(primo), riga(bibita), riga(dolce)];
 
-    await pizzeria.patch(`/order-items/${c.id}/status`).send({ stato: 'PRONTO' }).expect(403);
-    await cucina.patch(`/order-items/${p.id}/status`).send({ stato: 'PRONTO' }).expect(403);
-    await pizzeria.patch('/order-items/status').send({ ids: [p.id, c.id], stato: 'PRONTO' }).expect(403);
-    await pizzeria.patch(`/order-items/${p.id}/status`).send({ stato: 'IN_PREPARAZIONE' }).expect(200);
-    await pizzeria.patch(`/order-items/${p.id}/status`).send({ stato: 'PRONTO' }).expect(200);
-    await pizzeria.patch(`/order-items/${p.id}/status`).send({ stato: 'SERVITO' }).expect(403);
-    await cucina.patch(`/order-items/${c.id}/status`).send({ stato: 'PRONTO' }).expect(200);
-    await sala.patch('/order-items/status').send({ ids: [p.id, c.id], stato: 'SERVITO' }).expect(200);
-    // un piatto servito non torna indietro dalla pizzeria
-    await pizzeria.patch(`/order-items/${p.id}/status`).send({ stato: 'PRONTO' }).expect(403);
+    const inCoda = async (agent) => (await agent.get('/kitchen/queue').expect(200)).body.batches.filter((x) => x.tavolo === table.numero).flatMap((x) => x.items.map((i) => i.id));
+    expect(await inCoda(pizzeria)).toEqual([p.id]);
+    expect((await inCoda(cucina)).sort()).toEqual([c.id, d.id].sort());
+    expect(await inCoda(bar)).toEqual([b.id]);
+
+    // pizzeria, cucina, bar e cassa: sola visualizzazione
+    for (const agent of [pizzeria, cucina, bar, cassa]) {
+      await agent.patch(`/order-items/${p.id}/status`).send({ stato: 'IN_PREPARAZIONE' }).expect(403);
+      await agent.patch('/order-items/status').send({ ids: [p.id, c.id, b.id, d.id], stato: 'PRONTO' }).expect(403);
+    }
+    await sala.patch(`/order-items/${p.id}/status`).send({ stato: 'IN_PREPARAZIONE' }).expect(200);
+    await sala.patch('/order-items/status').send({ ids: [p.id, c.id, b.id, d.id], stato: 'PRONTO' }).expect(200);
+    await sala.patch('/order-items/status').send({ ids: [p.id, c.id, b.id, d.id], stato: 'SERVITO' }).expect(200);
 
     await sala.post(`/orders/${open.body.order.id}/close`).send({ pagamento: 'CARTA' }).expect(403);
     await cassa.post(`/orders/${open.body.order.id}/close`).send({ pagamento: 'CARTA' }).expect(200);
   });
 
-  test('la cassa vede tavoli, comande, coda e incassa; non le rotte del titolare', async () => {
+  test('la cassa gestisce tavoli, prenotazioni e conti; non menù, magazzino, clienti, report, personale, impostazioni', async () => {
     await cassa.get('/tables').expect(200);
     await cassa.get('/kitchen/queue').expect(200);
     await cassa.get('/stats/live').expect(200);
-    await cassa.get('/stats/today').expect(403);
-    await cassa.get('/users').expect(403);
+    for (const url of ['/stats/today', '/users', '/products', '/categories', '/stock', '/customers', '/shifts']) await cassa.get(url).expect(403);
+    await cassa.put('/settings').send({ coperto: 1 }).expect(403);
+    await cassa.post('/settings/demo-reset').expect(403);
+
+    // in autonomia: apre il tavolo, prenota, chiede il conto, chiude con il pagamento
+    const t = await prisma.table.findFirst({ where: { stato: 'LIBERO', riservatoAlle: null }, orderBy: { numero: 'asc' } });
+    await cassa.patch(`/tables/${t.id}/reservation`).send({ ora: '21:00', nome: 'Prova' }).expect(200);
+    const o = await cassa.post(`/tables/${t.id}/orders`).send({ coperti: 2 }).expect(201);
+    await cassa.post(`/orders/${o.body.order.id}/items`).send({ items: [{ productId: (await product('Marinara')).id, quantita: 1 }] }).expect(403);
+    await sala.post(`/orders/${o.body.order.id}/items`).send({ items: [{ productId: (await product('Marinara')).id, quantita: 1 }] }).expect(201);
+    await cassa.post(`/orders/${o.body.order.id}/request-bill`).expect(200);
+    const closed = await cassa.post(`/orders/${o.body.order.id}/close`).send({ pagamento: 'CONTANTI' }).expect(200);
+    expect(closed.body.order.pagamento).toBe('CONTANTI');
   });
 });
 

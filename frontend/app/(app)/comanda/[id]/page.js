@@ -5,10 +5,10 @@ import { useParams, useRouter } from 'next/navigation';
 import Icon from '@/components/Icon';
 import { Thumb } from '@/components/Photo';
 import { CustomerPicker, CustomerStrip, WelcomeBack } from '@/components/Personality';
-import { useToast } from '@/components/providers';
+import { useAuth, useToast } from '@/components/providers';
 import { ErrorBox, Loading, PageTitle, StatePill, Stepper } from '@/components/ui';
 import { api, useApi } from '@/lib/api';
-import { REPARTI, REPARTO_TO, categoryIcon, money } from '@/lib/format';
+import { REPARTI, REPARTO_TO, canComandare, categoryIcon, money } from '@/lib/format';
 
 // La bozza resta salvata se si cambia pagina per sbaglio
 const key = (orderId) => `bozza-comanda-${orderId}`;
@@ -31,9 +31,12 @@ export default function ComandaPage() {
   const { id } = useParams();
   const router = useRouter();
   const toast = useToast();
+  const { user } = useAuth();
+  // la cassa vede la comanda e gestisce coperti e conto, ma i piatti li inserisce la sala
+  const agisce = canComandare(user);
   const { data, error, loading, reload } = useApi(`/tables/${id}/order`, { interval: 5000 });
-  const { data: menu } = useApi('/products');
-  const { data: cats } = useApi('/categories');
+  const { data: menu } = useApi(agisce ? '/products' : null);
+  const { data: cats } = useApi(agisce ? '/categories' : null);
   const [cat, setCat] = useState(null);
   const [lines, setLines] = useState({});
   const [busy, setBusy] = useState(false);
@@ -42,7 +45,7 @@ export default function ComandaPage() {
   const order = data?.order;
   // Pizza Personality: profilo del cliente abituale seduto al tavolo
   const cid = order?.customer?.id;
-  const { data: cp, reload: reloadCp } = useApi(cid ? `/customers/${cid}` : null);
+  const { data: cp, reload: reloadCp } = useApi(cid && agisce ? `/customers/${cid}` : null);
   const customer = cid && cp?.customer?.id === cid ? cp.customer : null;
 
   useEffect(() => {
@@ -158,7 +161,7 @@ export default function ComandaPage() {
           <Link className="back" href="/comande" aria-label="Torna alle comande"><Icon name="back" size={20} /></Link>
           <h1 className="h1" style={{ fontSize: 22 }}>Comanda</h1>
           <span className="pill tnum">Tavolo {order.table.numero}</span>
-          {!order.customer && (
+          {!order.customer && agisce && (
             <button className="btn ghost sm" onClick={() => setPicker(true)}>
               <Icon name="people" size={17} /> Cliente abituale?
             </button>
@@ -171,8 +174,12 @@ export default function ComandaPage() {
       </div>
 
       {customer && <CustomerStrip c={customer} onSolito={addSolito} onUnlink={unlinkCustomer} onOpen={() => setWelcome(customer)} />}
+      {!agisce && (
+        <p className="hint"><Icon name="search" size={15} /> Comanda in sola lettura: i piatti li inserisce la sala (o il cliente dal QR). Da qui gestisci coperti, conto e stampa.</p>
+      )}
 
-      <div className="split">
+      <div className={agisce ? 'split' : 'stack'}>
+        {agisce && (
         <div>
           <div className="tabs" role="tablist">
             {(cats?.categories || []).map((c) => (
@@ -218,6 +225,7 @@ export default function ComandaPage() {
             })}
           </div>
         </div>
+        )}
 
         <div>
           <section className="card sent">
@@ -258,6 +266,9 @@ export default function ComandaPage() {
                 <Icon name="receipt" size={18} /> Il tavolo chiede il conto
               </button>
             )}
+            {!agisce && (
+              <Link className="btn primary" href={`/conto?tavolo=${order.table.id}`}><Icon name="coins" size={18} /> Vai alla cassa</Link>
+            )}
             {order.items.length > 0 && (
               <a className="btn soft" href={`/stampa/${order.id}`} target="_blank" rel="noopener">
                 <Icon name="printer" size={18} /> Stampa comanda
@@ -272,6 +283,7 @@ export default function ComandaPage() {
         </div>
       </div>
 
+      {agisce && (
       <div className="foot">
         {nNew > 0 && (
           <div className="sm muted num" style={{ textAlign: 'center' }}>
@@ -282,6 +294,7 @@ export default function ComandaPage() {
           <Icon name="chef" size={22} /> {busy ? 'Invio…' : 'Invia in cucina'}
         </button>
       </div>
+      )}
 
       {picker && <CustomerPicker onPick={linkCustomer} onClose={() => setPicker(false)} />}
       {welcome && <WelcomeBack c={welcome} onClose={() => setWelcome(null)} onSolito={addSolito} products={products} />}

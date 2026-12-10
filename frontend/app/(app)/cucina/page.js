@@ -5,7 +5,7 @@ import { Thumb } from '@/components/Photo';
 import { useAuth, useToast } from '@/components/providers';
 import { Empty, ErrorBox, Loading, Modal, PageTitle, StatePill } from '@/components/ui';
 import { api, useApi } from '@/lib/api';
-import { REPARTI, minutesSince, repartoDi } from '@/lib/format';
+import { REPARTI, canComandare, minutesSince, repartoDi } from '@/lib/format';
 
 const NEXT = {
   INVIATO: ['IN_PREPARAZIONE', 'Inizia', 'soft'],
@@ -16,8 +16,10 @@ const NEXT = {
 export default function CucinaPage() {
   const { user, isOwner } = useAuth();
   const toast = useToast();
-  // pizzeria e cucina: reparto fisso, solo preparare e segnare pronto (anche il backend lo impone)
+  // pizzeria, cucina e bar: reparto fisso, sola visualizzazione. Lo stato dei piatti lo cambiano solo sala e titolare
+  // (anche il backend lo impone); la cassa vede tutte le code ma non le modifica.
   const mio = repartoDi(user);
+  const agisce = canComandare(user);
   const [scelto, setReparto] = useState('TUTTI');
   const reparto = mio || scelto;
   const [vista, setVista] = useState('coda');
@@ -47,12 +49,14 @@ export default function CucinaPage() {
 
   return (
     <>
-      <PageTitle icon={mio === 'FORNO' ? 'pizza' : 'chef'} right={!mio && <button className="btn soft sm" onClick={() => setEsauriti(true)}><Icon name="alert" size={16} /> Segna esaurito</button>}>
-        {mio ? `Coda ${mio === 'FORNO' ? 'pizzeria' : 'cucina'}` : 'Cucina'}
+      <PageTitle icon={mio === 'FORNO' ? 'pizza' : mio === 'BAR' ? 'cup' : 'chef'} right={agisce && <button className="btn soft sm" onClick={() => setEsauriti(true)}><Icon name="alert" size={16} /> Segna esaurito</button>}>
+        {mio ? `Coda ${REPARTI[mio].toLowerCase()}` : 'Cucina'}
       </PageTitle>
-      {mio ? (
-        <p className="hint">Vedi solo i piatti {mio === 'FORNO' ? 'del forno' : 'della cucina'}. Tocca <b>Inizia</b> e poi <b>Pronto</b>: la sala riceve l&apos;avviso e porta i piatti al tavolo.</p>
-      ) : (
+      {mio && (
+        <p className="hint"><Icon name="search" size={15} /> Sola visualizzazione: vedi i piatti {mio === 'FORNO' ? 'della pizzeria' : mio === 'BAR' ? 'del bar' : 'della cucina'} e il loro stato. Lo stato lo aggiorna la sala; la schermata si aggiorna da sola.</p>
+      )}
+      {!agisce && !mio && <p className="hint"><Icon name="search" size={15} /> Sola visualizzazione: lo stato dei piatti lo aggiorna la sala.</p>}
+      {mio ? null : (
         <div className="chips" role="group" aria-label="Reparto">
           {['TUTTI', 'FORNO', 'CUCINA', 'BAR'].map((r) => (
             <button key={r} className={`chip ${reparto === r ? 'on' : ''}`} onClick={() => setReparto(r)} aria-pressed={reparto === r}>
@@ -82,7 +86,7 @@ export default function CucinaPage() {
                 <div>
                   {b.items.map((i) => {
                     const [next, label, cls] = NEXT[i.stato];
-                    const puo = !(mio && next === 'SERVITO'); // "servito" lo segna la sala
+                    const puo = agisce;
                     return (
                       <div key={i.id} className="kitem">
                         <div className="row" style={{ alignItems: 'flex-start', gap: 10, minWidth: 0 }}>
@@ -116,7 +120,7 @@ export default function CucinaPage() {
                     );
                   })}
                 </div>
-                {b.items.length > 1 && !(mio && vista === 'pronti') && (
+                {b.items.length > 1 && agisce && (
                   <button
                     className="btn soft sm"
                     onClick={() =>

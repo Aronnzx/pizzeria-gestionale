@@ -26,17 +26,13 @@ const NAV = {
     ['/impostazioni', 'gear', 'Impostazioni', null, 'side'],
     ['/altro', 'dots', 'Altro', null, 'mobile'],
   ],
-  // la cassa: tavoli e pagamenti in primo piano
+  // la cassa: tavoli, prenotazioni e pagamenti; comande e coda solo in lettura
   CASSA: [
     ['/dashboard', 'home', 'Dashboard', null, 'all'],
     ['/tavoli', 'table', 'Tavoli', 'pronti', 'all'],
     ['/conto', 'coins', 'Cassa', 'conto', 'all'],
     ['/comande', 'clipboard', 'Comande', 'comande', 'all'],
     ['/cucina', 'chef', 'Cucina', 'coda', 'side'],
-    ['/clienti', 'people', 'Clienti', null, 'side'],
-    ['/menu', 'book', 'Menù', null, 'side'],
-    ['/magazzino', 'box', 'Magazzino', null, 'side'],
-    ['/scontrini', 'receipt', 'Studio Scontrini', null, 'side'],
     ['/turni', 'cal', 'Turni', null, 'side'],
     ['/altro', 'dots', 'Altro', null, 'mobile'],
   ],
@@ -53,7 +49,7 @@ const NAV = {
     ['/turni', 'cal', 'Turni', null, 'side'],
     ['/altro', 'dots', 'Altro', null, 'mobile'],
   ],
-  // pizzeria e cucina: solo la propria coda (il backend blocca comunque il resto con 403)
+  // pizzeria, cucina e bar: solo la propria coda in lettura (il backend blocca comunque il resto con 403)
   CODA: [
     ['/cucina', 'chef', 'La mia coda', 'coda', 'all'],
     ['/turni', 'cal', 'Turni', null, 'all'],
@@ -62,8 +58,13 @@ const NAV = {
 };
 // pagine raggiungibili dalla voce "Altro" sul telefono
 const ALTRO = ['/altro', '/clienti', '/scontrini', '/menu', '/magazzino', '/report', '/dipendenti', '/turni', '/impostazioni', '/profilo', '/conto'];
-// pagine che pizzeria e cucina possono aprire
-const PAGINE_CODA = ['/cucina', '/turni', '/profilo'];
+// pagine che ogni ruolo limitato può aprire (le altre rimandano alla pagina iniziale)
+const PAGINE = {
+  PIZZERIA: ['/cucina', '/turni', '/profilo'],
+  CUCINA: ['/cucina', '/turni', '/profilo'],
+  BAR: ['/cucina', '/turni', '/profilo'],
+  CASSA: ['/dashboard', '/tavoli', '/conto', '/comande', '/comanda', '/cucina', '/turni', '/profilo', '/altro'],
+};
 
 function Bell() {
   const { data, reload } = useApi('/notifications', { interval: 10000 });
@@ -180,14 +181,14 @@ export default function AppLayout({ children }) {
   const { user, loading } = useAuth();
   const router = useRouter();
   const path = usePathname();
-  const coda = isCoda(user);
-  const vietata = !user || user.ruolo === 'CLIENTE' || (coda && !PAGINE_CODA.some((p) => path.startsWith(p)));
+  const ammesse = PAGINE[user?.ruolo];
+  const vietata = !user || user.ruolo === 'CLIENTE' || (ammesse && !ammesse.some((p) => path.startsWith(p)));
   const { data: s } = useApi(user && user.ruolo !== 'CLIENTE' ? '/settings' : null);
 
   useEffect(() => {
     if (loading) return;
     if (!user) router.replace('/login');
-    else if (vietata) router.replace(homeFor(user)); // clienti all'area cliente, pizzeria e cucina alla coda
+    else if (vietata) router.replace(homeFor(user)); // clienti all'area cliente, pizzeria/cucina/bar alla coda, cassa alla dashboard
   }, [user, loading, vietata, router]);
 
   if (loading || vietata) return <Loading />;

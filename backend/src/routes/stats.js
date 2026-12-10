@@ -10,11 +10,16 @@ const DAY = 24 * 60 * 60 * 1000;
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const pct = (oggi, ieri) => (ieri > 0 ? Math.round(((oggi - ieri) / ieri) * 100) : null);
 
-/** Piatti più ordinati da `since` (esclusi gli annullati), con foto e prezzo. */
-async function topProducts(since, take) {
+/**
+ * Piatti più ordinati da `since` (esclusi gli annullati), con foto e prezzo.
+ * `soloChiusi`: solo i conti chiusi da `since`, gli stessi su cui si calcola l'incasso del report.
+ */
+async function topProducts(since, take, { soloChiusi = false } = {}) {
   const top = await prisma.orderItem.groupBy({
     by: ['productId'],
-    where: { inviatoIl: { gte: since }, stato: { not: 'ANNULLATO' } },
+    where: soloChiusi
+      ? { stato: { not: 'ANNULLATO' }, order: { stato: 'CHIUSO', chiusoIl: { gte: since } } }
+      : { inviatoIl: { gte: since }, stato: { not: 'ANNULLATO' } },
     _sum: { quantita: true },
     orderBy: { _sum: { quantita: 'desc' } },
     take,
@@ -75,7 +80,7 @@ router.get('/today', requireRole('OWNER'), async (req, res) => {
       where: { stato: 'CHIUSO', chiusoIl: { gte: weekStart } },
       select: { totale: true, coperti: true, chiusoIl: true, pagamento: true },
     }),
-    topProducts(start, 5),
+    topProducts(start, 5, { soloChiusi: true }),
     prisma.table.groupBy({ by: ['stato'], _count: { _all: true } }),
     prisma.order.findMany({ where: { stato: 'APERTO' }, include: { items: true } }),
     getSettings(),

@@ -8,9 +8,9 @@ const { auth, requireRole } = require('../middleware/auth');
 router.use(auth, requireRole('OWNER'));
 
 // Ruoli assegnabili dal titolare (il titolare non si crea da qui, i clienti si registrano da soli)
-const ruolo = z.enum(['CASSA', 'SALA', 'PIZZERIA', 'CUCINA']);
+const ruolo = z.enum(['CASSA', 'SALA', 'PIZZERIA', 'CUCINA', 'BAR']);
 // Reparto di lavoro (turni e avvisi) che corrisponde al ruolo
-const REPARTO = { CASSA: 'SALA', SALA: 'SALA', PIZZERIA: 'FORNO', CUCINA: 'CUCINA' };
+const REPARTO = { CASSA: 'SALA', SALA: 'SALA', PIZZERIA: 'FORNO', CUCINA: 'CUCINA', BAR: 'BAR' };
 
 // GET /users: elenco del personale (senza gli account dei clienti)
 router.get('/', async (req, res) => {

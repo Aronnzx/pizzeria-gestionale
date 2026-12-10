@@ -2,8 +2,9 @@
 import Link from 'next/link';
 import Icon from '@/components/Icon';
 import { Empty, ErrorBox, Loading, PageTitle } from '@/components/ui';
+import { useAuth } from '@/components/providers';
 import { useApi } from '@/lib/api';
-import { minutesSince, money } from '@/lib/format';
+import { canComandare, minutesSince, money } from '@/lib/format';
 
 const FASE = {
   INVIATO: ['In cucina', 'warn'],
@@ -14,6 +15,7 @@ const FASE = {
 };
 
 export default function ComandePage() {
+  const { user } = useAuth();
   const { data, error, loading, reload } = useApi('/tables', { interval: 5000 });
   if (loading && !data) return <Loading />;
   const open = (data?.tables || []).filter((t) => t.ordine).sort((a, b) => new Date(a.ordine.apertoIl) - new Date(b.ordine.apertoIl));
@@ -21,7 +23,7 @@ export default function ComandePage() {
 
   return (
     <>
-      <PageTitle icon="clipboard" right={<Link className="btn primary sm" href="/tavoli"><Icon name="plus" size={16} /> Nuova comanda</Link>}>
+      <PageTitle icon="clipboard" right={canComandare(user) && <Link className="btn primary sm" href="/tavoli"><Icon name="plus" size={16} /> Nuova comanda</Link>}>
         Comande attive
       </PageTitle>
       <ErrorBox error={error} onRetry={reload} />

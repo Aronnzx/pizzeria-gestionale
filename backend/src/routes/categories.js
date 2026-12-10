@@ -4,8 +4,8 @@ const prisma = require('../lib/prisma');
 const { validate, idParam, HttpError } = require('../lib/http');
 const { auth, requireRole, RUOLI } = require('../middleware/auth');
 
-// Menù interno (anche i piatti esauriti): titolare, cassa e sala
-router.use(auth, requireRole(...RUOLI.SERVIZIO));
+// Menù interno (anche i piatti esauriti): titolare e sala (la cassa non gestisce il menù)
+router.use(auth, requireRole(...RUOLI.SALA));
 
 const schema = z.object({
   nome: z.string().trim().min(2).max(40),

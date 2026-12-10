@@ -152,7 +152,7 @@ function AllShifts() {
         <div className="hint">{DAYS_FULL[dayIdx]} è il giorno di chiusura del locale.</div>
       ) : (
         <div className="chips">
-          {['FORNO', 'CUCINA', 'SALA'].map((r) => {
+          {['FORNO', 'CUCINA', 'BAR', 'SALA'].map((r) => {
             const ok = list.some((x) => x.ruolo === r);
             return <span key={r} className={`pill ${ok ? 'ok' : 'bad'}`}><Icon name={ok ? 'check' : 'alert'} size={14} /> {REPARTI[r]}{ok ? '' : ' scoperto'}</span>;
           })}

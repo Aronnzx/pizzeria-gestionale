@@ -4,12 +4,13 @@
 
 | Ruolo | Arriva su | Può fare |
 |---|---|---|
-| **Cassa** | Dashboard | tavoli, comande, coda di tutti i reparti, **chiude i conti e registra i pagamenti** |
-| **Sala** | Dashboard | tavoli, prenotazioni, comande, "servito", preconto (non incassa) |
-| **Pizzeria** | Coda pizzeria | solo la coda del **forno**: Inizia e Pronto |
-| **Cucina** | Coda cucina | solo la coda della **cucina**: Inizia e Pronto |
+| **Cassa** | Dashboard | tavoli, prenotazioni, apertura tavoli, **chiude i conti e registra i pagamenti**, stampa il preconto; vede comande e code senza modificarle |
+| **Sala** | Dashboard | tavoli, prenotazioni, comande, **stato dei piatti** (Inizia, Pronto, Servito), menù, magazzino, clienti, preconto (non incassa) |
+| **Pizzeria** | Coda pizzeria | **solo visualizzazione** della coda delle pizze, più Turni e Profilo |
+| **Cucina** | Coda cucina | **solo visualizzazione** della coda della cucina, più Turni e Profilo |
+| **Bar** | Coda bar | **solo visualizzazione** della coda delle bevande, più Turni e Profilo |
 
-Le bevande (reparto bar) le prepara e le segna la sala o la cassa dalla pagina **Cucina**, filtro **Bar**.
+Lo stato dei piatti (in coda → in preparazione → pronto → servito) lo aggiorna **la sala** (o il titolare) dalla pagina **Cucina**: pizzeria, cucina e bar vedono la propria coda aggiornarsi da sola.
 
 ## Sala e cassa
 1. **Tavoli**: scegli **Sala principale** o **Dehor**. Verde = libero, rosso = occupato (persone e minuti), giallo = ha chiesto il conto, grigio = riservato con l'orario. Il bollino verde ✓ indica piatti pronti da portare.
@@ -19,18 +20,18 @@ Le bevande (reparto bar) le prepara e le segna la sala o la cassa dalla pagina *
 5. I piatti esauriti sono grigi e non si possono ordinare.
 6. Quando un piatto è pronto arriva un avviso (campanella) e il tavolo compare in **Da servire**: portalo e tocca **Servito**.
 7. Se il cliente chiede il conto (a voce o dal telefono): **Il tavolo chiede il conto**; il tavolo diventa giallo.
-8. **Cassa** (solo ruolo Cassa e titolare): scegli il tavolo, controlla il totale (con il coperto), **Chiudi conto**, scegli Carta o Contanti e conferma. Il tavolo torna libero. La **sala** vede la stessa pagina come **Preconto**: può stamparlo ma non incassare.
+8. **Cassa** (solo ruolo Cassa e titolare): la cassa vede le comande in sola lettura (i piatti li inserisce la sala o il cliente dal QR). Scegli il tavolo, controlla il totale (con il coperto), **Chiudi conto**, scegli Carta o Contanti e conferma. Il tavolo torna libero. La **sala** vede la stessa pagina come **Preconto**: può stamparlo ma non incassare.
 
 Tavolo aperto per sbaglio e ancora senza piatti? Nella comanda c'è **Libera il tavolo**.
 
-## Pizzeria e cucina
-1. Si apre direttamente **la tua coda**: vedi solo i piatti del tuo reparto, in ordine di arrivo, la comanda più vecchia in alto. In rosso quelle che aspettano da più di 15 minuti.
-2. **Inizia** quando cominci a preparare, **Pronto** quando è fatto (la sala riceve l'avviso). **Tutto pronto** segna in una volta tutta la comanda del tavolo.
-3. **Pronti** mostra i piatti che la sala deve ancora portare: li segna "serviti" la sala.
+## Pizzeria, cucina e bar
+1. Si apre direttamente **la tua coda**: vedi solo i piatti del tuo reparto (pizze, piatti di cucina o bevande), in ordine di arrivo, la comanda più vecchia in alto. In rosso quelle che aspettano da più di 15 minuti. La scritta **dal tavolo** indica un ordine fatto dal cliente con il telefono.
+2. È una schermata di **sola visualizzazione**: ogni piatto mostra il suo stato (In coda, In preparazione, Pronto). Lo stato lo aggiorna la sala.
+3. **Pronti** mostra i piatti che la sala deve ancora portare.
 
 La schermata si aggiorna da sola ogni 5 secondi. Nel menu trovi anche **Turni** e **Profilo**.
 
-## Menù e magazzino (cassa e sala)
+## Menù e magazzino (sala)
 - **Menù**: vedi piatti e prezzi e puoi segnare un piatto **Esaurito** o di nuovo **Disponibile** (anche da **Cucina → Segna esaurito**).
 - **Magazzino**: tocca **+** su un articolo per registrare la merce arrivata (carico) o usata (scarico).
 

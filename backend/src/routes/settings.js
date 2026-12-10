@@ -1,8 +1,8 @@
 const router = require('express').Router();
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
-const { validate } = require('../lib/http');
-const { auth, requireRole, RUOLI } = require('../middleware/auth');
+const { validate, HttpError } = require('../lib/http');
+const { auth, requireRole, RUOLI, cookieOptions, COOKIE_NAME } = require('../middleware/auth');
 const { getSettings } = require('../services/settings');
 
 router.use(auth, requireRole(...RUOLI.PERSONALE));
@@ -44,5 +44,25 @@ router.put(
     res.json({ settings });
   },
 );
+
+// POST /settings/demo-reset (titolare): cancella tutto e ricarica i dati demo con orari di adesso.
+// Solo dove i dati demo sono attivi (SEED_DEMO=1 o fuori produzione). Dopo il reset tutti devono rientrare.
+let resetting = false;
+router.post('/demo-reset', requireRole('OWNER'), async (req, res) => {
+  if (process.env.NODE_ENV === 'production' && process.env.SEED_DEMO !== '1') {
+    throw new HttpError(403, 'Il reset è disponibile solo con i dati demo attivi (SEED_DEMO=1)');
+  }
+  if (resetting) throw new HttpError(409, 'Reset già in corso, attendi qualche secondo');
+  resetting = true;
+  try {
+    const { seed } = require('../../prisma/seed');
+    await seed(prisma, { reset: true, quiet: true });
+  } finally {
+    resetting = false;
+  }
+  const { maxAge, ...opts } = cookieOptions();
+  res.clearCookie(COOKIE_NAME, opts);
+  res.json({ ok: true });
+});
 
 module.exports = router;

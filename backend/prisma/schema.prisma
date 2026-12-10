@@ -1,5 +1,5 @@
 // Schema del gestionale pizzeria: le 9 tabelle della Fase 5 + magazzino + Pizza Personality (clienti)
-// Ruoli: titolare, cassa, sala, pizzeria, cucina e cliente (account per ordinare dal tavolo)
+// Ruoli: titolare, cassa, sala, pizzeria, cucina, bar e cliente (account per ordinare dal tavolo)
 
 generator client {
   provider   = "prisma-client-js"
@@ -18,6 +18,7 @@ enum Ruolo {
   SALA
   PIZZERIA
   CUCINA
+  BAR
   CLIENTE
 }
 
@@ -206,7 +207,7 @@ model Settings {
   scontrinoTesti    Json    @default("{}")
   // i clienti demo si caricano una volta sola: se il titolare li cancella non tornano
   clientiDemo       Boolean @default(false)
-  // versione dei dati demo già caricati (2 = ruoli, account cliente, menù da 10 voci)
+  // versione dei dati demo già caricati (2 = ruoli, account cliente, menù da 10 voci; 3 = account bar)
   demoVersione      Int     @default(0)
 
   @@map("settings")

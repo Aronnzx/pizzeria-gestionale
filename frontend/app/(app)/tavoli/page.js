@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import Icon from '@/components/Icon';
-import { useToast } from '@/components/providers';
+import { useAuth, useToast } from '@/components/providers';
+import { canComandare } from '@/lib/format';
 import { TableCell, TableLegend, useTableActions, zoneOf } from '@/components/Tables';
 import { ErrorBox, Loading, PageTitle } from '@/components/ui';
 import { api, useApi } from '@/lib/api';
@@ -9,6 +10,7 @@ import { api, useApi } from '@/lib/api';
 export default function TavoliPage() {
   const { data, error, loading, reload } = useApi('/tables', { interval: 5000 });
   const toast = useToast();
+  const { user } = useAuth();
   const [zona, setZona] = useState(null);
   const { onTable, modal } = useTableActions(reload);
 
@@ -32,7 +34,7 @@ export default function TavoliPage() {
 
   return (
     <>
-      <PageTitle icon="table">Tavoli</PageTitle>
+      <PageTitle icon="table" right={<span className="pill off">{tables.length} tavoli · {tables.reduce((s, t) => s + t.posti, 0)} posti</span>}>Tavoli</PageTitle>
       <ErrorBox error={error} onRetry={reload} />
       <div className="split">
         <section className="panel">
@@ -46,7 +48,7 @@ export default function TavoliPage() {
             </div>
           </div>
           <div className="tgrid">{inZone.map((t) => <TableCell key={t.id} t={t} onClick={onTable} />)}</div>
-          <TableLegend tables={inZone} />
+          <TableLegend tables={inZone} all={tables} zona={z} />
         </section>
         <div>
           {ready.length > 0 && (
@@ -59,7 +61,7 @@ export default function TavoliPage() {
                       <b>Tavolo {t.numero}</b>
                       <div className="sm muted">{t.ordine.pronti.map((p) => `${p.quantita} × ${p.nome}`).join(', ')}</div>
                     </div>
-                    <button className="btn green sm" onClick={() => served(t)}><Icon name="check" size={16} /> Servito</button>
+                    {canComandare(user) && <button className="btn green sm" onClick={() => served(t)}><Icon name="check" size={16} /> Servito</button>}
                   </li>
                 ))}
               </ul>

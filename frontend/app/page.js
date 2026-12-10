@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Icon from '@/components/Icon';
 import { useAuth } from '@/components/providers';
-import { CartBar, CartSheet, MenuBrowser, PublicHeader, useCart } from '@/components/Shop';
+import { CartBar, CartSheet, MenuBrowser, PublicFooter, PublicHeader, useCart } from '@/components/Shop';
 import { ErrorBox } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { DAYS_FULL, money } from '@/lib/format';
@@ -92,16 +92,7 @@ export default function Landing() {
         )}
       </main>
 
-      <footer className="pub-footer">
-        <div>
-          <b>{nome}</b>
-          {locale && <span>Aperto {locale.orarioApertura}–{locale.orarioChiusura}{locale.giornoChiusura >= 0 ? ` · chiuso il ${DAYS_FULL[locale.giornoChiusura].toLowerCase()}` : ''}</span>}
-        </div>
-        <div className="pub-footer-links">
-          {!user && <Link href="/registrati">Crea un account</Link>}
-          <Link href="/login"><Icon name="lock" size={15} /> Area personale</Link>
-        </div>
-      </footer>
+      <PublicFooter nome={nome} locale={locale} />
 
       <CartBar onOpen={() => setSheet(true)} />
       {sheet && (

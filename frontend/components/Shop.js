@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Icon, { Logo } from './Icon';
 import { useAuth } from './providers';
 import { Modal, Stepper } from './ui';
-import { categoryIcon, homeFor, money } from '@/lib/format';
+import { DAYS_FULL, categoryIcon, homeFor, money } from '@/lib/format';
 
 /* ---------------- carrello del cliente (resta nel telefono, anche senza login) ---------------- */
 const CART_KEY = 'carrello-v1';
@@ -128,6 +128,27 @@ export function PublicHeader({ nome = 'Pizzeria', transparent = false }) {
   );
 }
 
+/* ---------------- piè di pagina delle pagine pubbliche ---------------- */
+export function PublicFooter({ nome = 'Pizzeria Il Forno', locale }) {
+  const { user } = useAuth();
+  return (
+    <footer className="pub-footer">
+      <div>
+        <b>{nome}</b>
+        {locale && <span>Aperto {locale.orarioApertura}–{locale.orarioChiusura}{locale.giornoChiusura >= 0 ? ` · chiuso il ${DAYS_FULL[locale.giornoChiusura].toLowerCase()}` : ''}</span>}
+      </div>
+      <nav className="pub-footer-links" aria-label="Collegamenti">
+        <Link href="/#menu">Menù</Link>
+        <Link href="/come-funziona">Come funziona</Link>
+        {user?.ruolo === 'CLIENTE' ? <Link href="/ordina">Il mio tavolo</Link> : !user && <Link href="/registrati">Crea un account</Link>}
+        <Link href="/privacy">Privacy</Link>
+        <Link href="/termini">Termini e condizioni</Link>
+        <Link href="/login"><Icon name="lock" size={15} /> Area personale</Link>
+      </nav>
+    </footer>
+  );
+}
+
 /* ---------------- foto del piatto (o segnaposto elegante se manca) ---------------- */
 export function DishPhoto({ p, categoria }) {
   const [broken, setBroken] = useState(false);
@@ -135,7 +156,6 @@ export function DishPhoto({ p, categoria }) {
   return (
     <span className="pub-ph" aria-hidden="true">
       <Icon name={categoryIcon(categoria)} size={44} stroke={1.4} />
-      <i>{p.nome.charAt(0)}</i>
     </span>
   );
 }
@@ -210,10 +230,9 @@ export function MenuBrowser({ categories, canAdd = true, topOffset = 64 }) {
                   <div className="pub-img">
                     <DishPhoto p={p} categoria={c.nome} />
                     {!p.disponibile && <span className="pub-badge">Esaurito stasera</span>}
-                    {inCart > 0 && <span className="pub-badge in">{inCart} nel carrello</span>}
                   </div>
                   <div className="pub-body">
-                    <h3>{p.nome}</h3>
+                    <h3>{p.nome}{inCart > 0 && <span className="pub-incart">{inCart} nel carrello</span>}</h3>
                     {p.descrizione && <p>{p.descrizione}</p>}
                     <div className="pub-foot">
                       <span className="pub-price">{money(p.prezzo)}</span>

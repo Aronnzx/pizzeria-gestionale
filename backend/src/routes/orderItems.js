@@ -4,8 +4,8 @@ const { validate, idParam } = require('../lib/http');
 const { auth, requireRole, RUOLI } = require('../middleware/auth');
 const orders = require('../services/orders');
 
-// Stato dei piatti: tutto il personale; pizzeria e cucina solo i piatti del proprio reparto (controllo nel servizio)
-router.use(auth, requireRole(...RUOLI.PERSONALE));
+// Stato dei piatti: solo titolare e sala. Pizzeria, cucina e bar vedono la coda ma non la modificano; la cassa nemmeno.
+router.use(auth, requireRole(...RUOLI.SALA));
 
 const stato = z.enum(['INVIATO', 'IN_PREPARAZIONE', 'PRONTO', 'SERVITO', 'ANNULLATO']);
 

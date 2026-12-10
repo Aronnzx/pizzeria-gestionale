@@ -4,9 +4,9 @@ Web app per una pizzeria con servizio al tavolo: un sito pubblico per i clienti 
 
 - **Cliente** (sito pubblico): landing con il **menù pubblico** (senza login) → registrazione o accesso → **carrello** → invio dell'ordine dal tavolo con il **QR** → **preconto** con lo stato dei piatti e **richiesta del conto**.
 - **Titolare**: dashboard con incassi e confronto con ieri, report ed export CSV, menu con foto e prezzi, magazzino, personale e ruoli, turni, impostazioni e QR dei tavoli, più tutto quello che fa il personale.
-- **Cassa**: tavoli, comande, coda di tutti i reparti e **pagamenti** (chiusura dei conti).
-- **Sala**: tavoli di sala e dehor con prenotazioni, comande, "servito", preconto (non incassa), menu (segna esaurito), magazzino, i propri turni.
-- **Pizzeria** e **Cucina**: vedono **solo la coda del proprio reparto** e segnano i piatti in preparazione e pronti. Il limite è imposto dal backend (403 sulle altre rotte), non solo nascosto nell'interfaccia.
+- **Cassa**: tavoli e prenotazioni, apertura dei tavoli, **conti e pagamenti** in autonomia, stampa del preconto; vede comande e code senza modificarle. Non vede menù, magazzino, clienti, report, personale, impostazioni.
+- **Sala**: tavoli di sala e dehor con prenotazioni, comande, **stato dei piatti** (in preparazione, pronto, servito), preconto (non incassa), menu (segna esaurito), magazzino, clienti, i propri turni.
+- **Pizzeria**, **Cucina** e **Bar**: **solo visualizzazione** della coda del proprio reparto (pizze, cucina, bevande), più turni e profilo. Il limite è imposto dal backend (403 sulle altre rotte e su ogni cambio di stato), non solo nascosto nell'interfaccia.
 
 Su computer il menu è a sinistra, su telefono in basso (Dashboard, Tavoli, Comande, Cucina, Altro).
 
@@ -19,10 +19,10 @@ Flusso completo: il cliente inquadra il QR (oppure il cameriere apre il tavolo) 
 | Frontend | Next.js 15 (React 19), cartella `frontend/` |
 | Backend | Node.js + Express 5, API REST, cartella `backend/` |
 | Database | PostgreSQL + Prisma ORM (12 tabelle) |
-| Accesso | JWT in cookie httpOnly (8 ore), password con bcrypt, 6 ruoli (titolare, cassa, sala, pizzeria, cucina, cliente) |
+| Accesso | JWT in cookie httpOnly (8 ore), password con bcrypt, 7 ruoli (titolare, cassa, sala, pizzeria, cucina, bar, cliente) |
 | Sicurezza | Zod su ogni input, Helmet, CORS, limite tentativi di login, registrazione e codici tavolo, controllo ruolo nel backend su ogni rotta |
 | QR | libreria `qrcode` (SVG generati nel browser) |
-| Test | Jest + Supertest (90 test su permessi per ruolo, flusso completo, ordini dei clienti, magazzino, prenotazioni e Pizza Personality) |
+| Test | Jest + Supertest (91 test su permessi per ruolo, flusso completo, ordini dei clienti, magazzino, prenotazioni e Pizza Personality) |
 
 ---
 
@@ -76,9 +76,12 @@ Con PostgreSQL già installato sul PC: crea un database `pizzeria` (e `pizzeria_
 | marco@pizzeria.it | Sala | Dashboard |
 | luca@pizzeria.it | Pizzeria | Coda pizzeria (solo forno) |
 | giulia@pizzeria.it | Cucina | Coda cucina (solo cucina) |
+| bar@pizzeria.it | Bar | Coda bar (solo bevande) |
 | cliente@pizzeria.it | Cliente | Ordina dal tavolo: il **tavolo 4** ha il codice **PIZZA** |
 
-Il personale entra da `/login`, i clienti da `/accedi` (o si registrano da `/registrati`).
+Il personale entra da `/login` (riquadro "Account demo per l'esame": un tocco per ruolo, senza mostrare le password), i clienti da `/accedi` (o si registrano da `/registrati`). Pagine informative: `/come-funziona`, `/privacy`, `/termini`.
+
+**Reset dati demo**: il titolare, da **Impostazioni → Dati demo**, ricarica i dati di prova con gli orari di adesso (solo con `SEED_DEMO=1` o in locale).
 
 I dati demo contengono 59 piatti in 8 categorie (almeno 10 tra pizze, primi, dolci e bevande; 18 piatti nuovi sono senza foto e mostrano un segnaposto: la foto si aggiunge da **Menù → Modifica** con un indirizzo https), 20 tavoli con il loro codice QR (15 in sala, 5 nel dehor, alcuni aperti o prenotati), il magazzino, i turni della settimana e una settimana di incassi.
 Su un database già in uso, al primo avvio di questa versione il seed aggiunge una volta sola i piatti nuovi, gli account cassa e cliente e i codici QR (impostazione `demoVersione`); la migrazione trasforma i vecchi account "dipendente" in Sala, Pizzeria o Cucina in base al reparto.
@@ -198,7 +201,7 @@ Solo per il personale (titolare e dipendenti); i dati restano nel database del l
 
 Tutte le rotte (tranne login, registrazione, `/public/*` e `/health`) richiedono il cookie di accesso: senza rispondono **401**. Una rotta non permessa al ruolo risponde **403**.
 
-Gruppi di ruoli usati qui sotto: **personale** = titolare, cassa, sala, pizzeria, cucina · **servizio** = titolare, cassa, sala · **cassa** = titolare, cassa.
+Gruppi di ruoli usati qui sotto: **personale** = titolare, cassa, sala, pizzeria, cucina, bar · **servizio** = titolare, cassa, sala · **sala** = titolare, sala · **cassa** = titolare, cassa.
 
 | Metodo e rotta | Ruolo | Scopo |
 |---|---|---|
@@ -210,32 +213,33 @@ Gruppi di ruoli usati qui sotto: **personale** = titolare, cassa, sala, pizzeria
 | `GET /cliente/tavolo/:codice` | cliente | tavolo del QR e preconto |
 | `POST /cliente/tavolo/:codice/ordine` | cliente | invia il carrello (apre il tavolo se è libero e non prenotato) |
 | `POST /cliente/tavolo/:codice/conto` | cliente | chiede il conto alla cassa |
-| `GET /products`, `GET /categories` | servizio | menu interno |
+| `GET /products`, `GET /categories` | sala | menu interno |
 | `POST`, `PUT`, `DELETE /products/:id`, `POST /categories` | titolare | gestione menu e prezzi |
-| `PATCH /products/:id/availability` | servizio | segna esaurito |
+| `PATCH /products/:id/availability` | sala | segna esaurito |
 | `GET /tables`, `GET /tables/:id/order` | servizio | mappa tavoli, comanda aperta |
 | `POST /tables/:id/orders` | servizio | apre il tavolo |
 | `POST`, `PUT`, `DELETE /tables`, `POST /tables/:id/codice` | titolare | configurazione tavoli, nuovo codice QR |
-| `POST /orders/:id/items` | servizio | aggiunge piatti e li invia in cucina |
+| `POST /orders/:id/items` | sala | aggiunge piatti e li invia in cucina |
 | `PATCH /orders/:id`, `DELETE /orders/:id` | servizio | coperti, libera tavolo aperto per errore |
-| `PATCH /order-items/:id/status`, `PATCH /order-items/status` | personale | stato di preparazione: pizzeria e cucina solo sul proprio reparto e fino a "pronto"; annullare solo il titolare |
-| `GET /kitchen/queue?reparto=FORNO&vista=coda` | personale | coda per reparto (pizzeria e cucina ricevono sempre solo il proprio) |
+| `PATCH /order-items/:id/status`, `PATCH /order-items/status` | sala | stato di preparazione (annullare: solo titolare). Pizzeria, cucina, bar e cassa: 403 |
+| `GET /kitchen/queue?reparto=FORNO&vista=coda` | personale | coda per reparto (pizzeria, cucina e bar ricevono sempre solo il proprio) |
 | `POST /orders/:id/request-bill` | servizio | conto richiesto |
 | `POST /orders/:id/close` | cassa | chiusura del conto e pagamento |
 | `GET /orders/export.csv?from=&to=` | titolare | export ordini per Excel |
 | `GET /stats/live` | servizio | dashboard operativa: coperti, comande attive, coda cucina, top del menù |
 | `GET /stats/today` | titolare | incassi, confronto con ieri, report |
 | `PATCH /tables/:id/reservation` | servizio | prenota un tavolo libero per stasera (o annulla); scade il giorno dopo |
-| `GET /stock`, `PATCH /stock/:id/adjust` | servizio | magazzino: elenco, carico e scarico |
+| `GET /stock`, `PATCH /stock/:id/adjust` | sala | magazzino: elenco, carico e scarico |
 | `POST`, `PUT`, `DELETE /stock` | titolare | articoli di magazzino |
 | `GET`, `POST`, `PUT /users` | titolare | gestione del personale e dei ruoli (i clienti non compaiono) |
 | `GET /shifts/me` / `GET`, `POST`, `PUT`, `DELETE /shifts` | personale / titolare | turni |
 | `GET /settings` / `PUT /settings` | personale / titolare | orari, coperto, nome locale |
+| `POST /settings/demo-reset` | titolare | ricarica i dati demo con gli orari di adesso (solo con `SEED_DEMO=1`) |
 | `GET /notifications`, `POST /notifications/read` | personale | avvisi "pronto", nuovi ordini e conti richiesti dai clienti |
-| `GET /customers?q=`, `POST /customers`, `GET`, `PATCH /customers/:id` | servizio | Pizza Personality: clienti, scheda con abitudini e titoli (creazione solo con `consenso: true`) |
-| `POST /customers/:id/events/seen` | servizio | traguardi e abitudini già festeggiati |
+| `GET /customers?q=`, `POST /customers`, `GET`, `PATCH /customers/:id` | sala | Pizza Personality: clienti, scheda con abitudini e titoli (creazione solo con `consenso: true`) |
+| `POST /customers/:id/events/seen` | sala | traguardi e abitudini già festeggiati |
 | `DELETE /customers/:id` | titolare | cancella il profilo (gli ordini restano, senza nome) |
-| `PATCH /orders/:id/customer` | servizio | collega o scollega il cliente al tavolo |
+| `PATCH /orders/:id/customer` | sala | collega o scollega il cliente al tavolo |
 
 Stati di un piatto: `INVIATO → IN_PREPARAZIONE → PRONTO → SERVITO`, oppure `ANNULLATO` (solo titolare). Il prezzo viene salvato nella riga d'ordine al momento dell'invio: un cambio di listino non altera i conti già aperti.
 

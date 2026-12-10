@@ -29,8 +29,9 @@ const STAFF = [
   ['/profilo', 'user', 'Profilo', 'Password ed esci'],
 ];
 const CASSA = [
-  ['/cucina', 'chef', 'Cucina', 'Coda di forno, cucina e bar'],
-  ...STAFF.filter(([h]) => h !== '/conto'),
+  ['/cucina', 'chef', 'Cucina', 'Coda di pizzeria, cucina e bar'],
+  ['/turni', 'cal', 'Turni', 'I miei turni'],
+  ['/profilo', 'user', 'Profilo', 'Password ed esci'],
 ];
 
 export default function AltroPage() {

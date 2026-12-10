@@ -5,8 +5,8 @@ const { validate, idParam } = require('../lib/http');
 const { auth, requireRole, RUOLI } = require('../middleware/auth');
 const personality = require('../services/personality');
 
-// Pizza Personality: solo chi lavora in sala (titolare, cassa, sala)
-router.use(auth, requireRole(...RUOLI.SERVIZIO));
+// Pizza Personality: titolare e sala
+router.use(auth, requireRole(...RUOLI.SALA));
 
 // "ritratto" = usa il ritratto personale del cliente (se ce l'ha)
 const avatarKey = z.enum([...Object.keys(personality.AVATAR), 'ritratto']);

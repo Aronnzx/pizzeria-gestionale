@@ -8,13 +8,16 @@ import { homeFor } from '@/lib/format';
 import { SALA_IMG } from '@/lib/images';
 
 const DEMO = process.env.NEXT_PUBLIC_DEMO_HINT === '1';
+// Account demo: un tocco e si entra, senza mostrare email e password sulla pagina
+const DEMO_PASSWORD = 'pizzeria2026';
 const DEMO_ACCOUNTS = [
-  ['titolare@pizzeria.it', 'Titolare'],
-  ['cassa@pizzeria.it', 'Sofia · cassa'],
-  ['marco@pizzeria.it', 'Marco · sala'],
-  ['luca@pizzeria.it', 'Luca · pizzeria'],
-  ['giulia@pizzeria.it', 'Giulia · cucina'],
-  ['cliente@pizzeria.it', 'Chiara · cliente'],
+  ['titolare@pizzeria.it', 'Titolare', 'crown'],
+  ['cassa@pizzeria.it', 'Cassa', 'coins'],
+  ['marco@pizzeria.it', 'Sala', 'table'],
+  ['luca@pizzeria.it', 'Pizzeria', 'pizza'],
+  ['giulia@pizzeria.it', 'Cucina', 'chef'],
+  ['bar@pizzeria.it', 'Bar', 'cup'],
+  ['cliente@pizzeria.it', 'Cliente', 'person'],
 ];
 
 export default function LoginPage() {
@@ -29,13 +32,14 @@ export default function LoginPage() {
     if (!loading && user) router.replace(homeFor(user));
   }, [user, loading, router]);
 
-  async function submit(e) {
-    e.preventDefault();
+  async function submit(e, demo) {
+    e?.preventDefault();
     setError('');
-    if (!email.trim() || !password) return setError('Inserisci email e password.');
+    const [em, pw] = demo ? [demo, DEMO_PASSWORD] : [email.trim(), password];
+    if (!em || !pw) return setError('Inserisci email e password.');
     setBusy(true);
     try {
-      const u = await login(email.trim(), password);
+      const u = await login(em, pw);
       router.replace(homeFor(u));
     } catch (err) {
       setError(err.message);
@@ -64,7 +68,7 @@ export default function LoginPage() {
       </div>
       <form className="lform" onSubmit={submit} noValidate>
         <h1>Accedi al gestionale</h1>
-        <p>Titolare, cassa, sala, pizzeria e cucina</p>
+        <p>Titolare, cassa, sala, pizzeria, cucina e bar</p>
         <label className="inp">
           <Icon name="mail" />
           <input type="email" autoComplete="username" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -85,26 +89,17 @@ export default function LoginPage() {
           Sei un cliente? <Link className="link" href="/accedi">Accedi qui</Link> · <Link className="link" href="/">Guarda il menù</Link>
         </p>
         {DEMO && (
-          <div className="demo">
-            <span className="sm muted">
-              Account demo, password <b>pizzeria2026</b>. Tocca per compilare:
-            </span>
+          <details className="demo">
+            <summary className="sm">Account demo per l&apos;esame</summary>
+            <span className="sm muted">Tocca un ruolo per entrare subito con il suo account demo.</span>
             <div className="chips">
-              {DEMO_ACCOUNTS.map(([em, label]) => (
-                <button
-                  key={em}
-                  type="button"
-                  className="chip"
-                  onClick={() => {
-                    setEmail(em);
-                    setPassword('pizzeria2026');
-                  }}
-                >
-                  {label}
+              {DEMO_ACCOUNTS.map(([em, label, icon]) => (
+                <button key={em} type="button" className="chip" disabled={busy} onClick={() => submit(null, em)} aria-label={`Accedi come ${label}`}>
+                  <Icon name={icon} size={15} /> {label}
                 </button>
               ))}
             </div>
-          </div>
+          </details>
         )}
       </form>
     </div>

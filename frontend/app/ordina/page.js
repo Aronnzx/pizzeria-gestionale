@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Icon from '@/components/Icon';
 import { useAuth, useToast } from '@/components/providers';
-import { CartBar, CartSheet, MenuBrowser, PublicHeader, useCart } from '@/components/Shop';
+import { CartBar, CartSheet, MenuBrowser, PublicFooter, PublicHeader, useCart } from '@/components/Shop';
 import { Loading, Stepper } from '@/components/ui';
 import { api, useApi } from '@/lib/api';
 import { homeFor, hhmm, money } from '@/lib/format';
@@ -276,6 +276,7 @@ function Ordina() {
           </button>
         </section>
       </main>
+      <PublicFooter nome={nome} locale={menu?.locale} />
 
       {tavolo && !bloccato && <CartBar onOpen={() => setSheet(true)} label={`Invia al tavolo ${tavolo.numero}`} />}
       {sheet && (

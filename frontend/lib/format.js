@@ -12,10 +12,11 @@ export const DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 export const DAYS_FULL = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
 export const weekday = (d) => (new Date(d).getDay() + 6) % 7; // 0 = lunedì
 
-export const REPARTI = { FORNO: 'Forno', CUCINA: 'Cucina', BAR: 'Bar', SALA: 'Sala' };
-export const REPARTO_TO = { FORNO: 'al forno', CUCINA: 'in cucina', BAR: 'al bar', SALA: 'in sala' };
+// FORNO è il nome interno del reparto delle pizze: nell'interfaccia si chiama Pizzeria
+export const REPARTI = { FORNO: 'Pizzeria', CUCINA: 'Cucina', BAR: 'Bar', SALA: 'Sala' };
+export const REPARTO_TO = { FORNO: 'in pizzeria', CUCINA: 'in cucina', BAR: 'al bar', SALA: 'in sala' };
 // mansione proposta per ogni ruolo quando il titolare crea un account
-export const MANSIONI = { Cassa: 'CASSA', 'Servizio sala': 'SALA', Barista: 'SALA', Pizzaiolo: 'PIZZERIA', Cuoco: 'CUCINA', 'Aiuto cuoco': 'CUCINA' };
+export const MANSIONI = { Cassa: 'CASSA', 'Servizio sala': 'SALA', Barista: 'BAR', Pizzaiolo: 'PIZZERIA', Cuoco: 'CUCINA', 'Aiuto cuoco': 'CUCINA' };
 
 export const STATI = {
   INVIATO: ['In coda', 'warn'],
@@ -57,18 +58,21 @@ export function addDays(d, n) {
 // [etichetta, icona, descrizione] di ogni ruolo
 export const RUOLI = {
   OWNER: ['Titolare', 'crown', 'Tutto, compresi incassi, personale e impostazioni'],
-  CASSA: ['Cassa', 'coins', 'Tavoli, comande e pagamenti'],
-  SALA: ['Sala', 'table', 'Tavoli, comande e servizio ai tavoli'],
-  PIZZERIA: ['Pizzeria', 'pizza', 'Solo la coda del forno: prepara e segna pronto'],
-  CUCINA: ['Cucina', 'chef', 'Solo la coda della cucina: prepara e segna pronto'],
+  CASSA: ['Cassa', 'coins', 'Tavoli, prenotazioni, conti e pagamenti; vede comande e coda'],
+  SALA: ['Sala', 'table', 'Tavoli, comande, stato dei piatti, menù, magazzino e clienti'],
+  PIZZERIA: ['Pizzeria', 'pizza', 'Vede solo la coda della pizzeria (sola visualizzazione)'],
+  CUCINA: ['Cucina', 'chef', 'Vede solo la coda della cucina (sola visualizzazione)'],
+  BAR: ['Bar', 'cup', 'Vede solo la coda del bar (sola visualizzazione)'],
   CLIENTE: ['Cliente', 'person', 'Ordina dal tavolo con il QR'],
 };
-export const RUOLI_PERSONALE = ['CASSA', 'SALA', 'PIZZERIA', 'CUCINA'];
+export const RUOLI_PERSONALE = ['CASSA', 'SALA', 'PIZZERIA', 'CUCINA', 'BAR'];
 // gruppi uguali a quelli del backend (middleware/auth.js)
 export const isServizio = (u) => ['OWNER', 'CASSA', 'SALA'].includes(u?.ruolo);
+// prende le comande, cambia lo stato dei piatti, gestisce menù, magazzino e clienti
+export const canComandare = (u) => ['OWNER', 'SALA'].includes(u?.ruolo);
 export const canIncassare = (u) => ['OWNER', 'CASSA'].includes(u?.ruolo);
-export const isCoda = (u) => ['PIZZERIA', 'CUCINA'].includes(u?.ruolo);
-export const repartoDi = (u) => ({ PIZZERIA: 'FORNO', CUCINA: 'CUCINA' })[u?.ruolo] || null;
+export const isCoda = (u) => ['PIZZERIA', 'CUCINA', 'BAR'].includes(u?.ruolo);
+export const repartoDi = (u) => ({ PIZZERIA: 'FORNO', CUCINA: 'CUCINA', BAR: 'BAR' })[u?.ruolo] || null;
 
 /** Pagina iniziale in base al ruolo. */
 export function homeFor(user) {

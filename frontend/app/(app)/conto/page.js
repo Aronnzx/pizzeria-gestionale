@@ -6,7 +6,7 @@ import Icon from '@/components/Icon';
 import { useAuth, useToast } from '@/components/providers';
 import { Empty, ErrorBox, Loading, Modal, PageTitle } from '@/components/ui';
 import { api, useApi } from '@/lib/api';
-import { canIncassare, hhmm, money } from '@/lib/format';
+import { canComandare, canIncassare, hhmm, money } from '@/lib/format';
 import { Celebrations, TemplateThumb } from '@/components/Personality';
 import { TEMPLATES } from '@/lib/personality';
 
@@ -118,7 +118,7 @@ function Conto() {
                   <div className="bill-h">
                     <b className="h2"><Icon name="table" size={20} /> Tavolo {order.table.numero}</b>
                     <span className="sm muted">{order.coperti} coperti · aperto alle {hhmm(order.apertoIl)}</span>
-                    {order.customer && (
+                    {order.customer && canComandare(user) && (
                       <Link className="sm link" href={`/clienti/${order.customer.id}`}>
                         <Icon name="people" size={15} /> {order.customer.nome}
                       </Link>
@@ -159,7 +159,7 @@ function Conto() {
                   <p className="hint"><Icon name="coins" size={16} /> Il pagamento lo registra la <b>cassa</b>: il tavolo è già nella sua lista{order.table.stato === 'CONTO' ? ' come “conto richiesto”' : ''}.</p>
                 )}
                 <div className="row wrap">
-                  <Link className="btn soft" href={`/comanda/${order.table.id}`}><Icon name="cloche" size={18} /> Apri la comanda</Link>
+                  <Link className="btn soft" href={`/comanda/${order.table.id}`}><Icon name="cloche" size={18} /> {canComandare(user) ? 'Apri la comanda' : 'Vedi la comanda'}</Link>
                   <a className="btn soft" href={`/stampa/${order.id}?tipo=conto`} target="_blank" rel="noopener"><Icon name="printer" size={18} /> Stampa preconto</a>
                 </div>
               </div>

@@ -28,7 +28,7 @@ router.get(
         ...(reparto !== 'TUTTI' ? { reparto } : {}),
       },
       include: {
-        product: { select: { id: true, nome: true, immagine: true } },
+        product: { select: { id: true, nome: true, immagine: true, category: { select: { nome: true } } } },
         order: { select: { id: true, table: { select: { numero: true } } } },
       },
       orderBy: [{ inviatoIl: 'asc' }, { id: 'asc' }],

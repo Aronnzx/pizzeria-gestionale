@@ -39,17 +39,24 @@ export function TableCell({ t, onClick }) {
   );
 }
 
-export function TableLegend({ tables }) {
+/** Tavoli e posti di tutto il locale: la stessa cifra in dashboard, Tavoli, Impostazioni e Report. */
+export const capienza = (tables) => ({ tavoli: tables.length, posti: tables.reduce((s, t) => s + t.posti, 0) });
+
+export function TableLegend({ tables, all, zona }) {
   const free = tables.filter((t) => !t.ordine && !t.riservatoAlle).length;
   const busy = tables.filter((t) => t.ordine).length;
   const res = tables.filter((t) => !t.ordine && t.riservatoAlle).length;
-  const cap = tables.reduce((s, t) => s + t.posti, 0);
+  const z = capienza(tables);
+  const tot = capienza(all || tables);
   return (
     <div className="tlegend">
       <span><i className="dot" style={{ background: 'var(--green)' }} /> Libero ({free})</span>
       <span><i className="dot" style={{ background: 'var(--red)' }} /> Occupato ({busy})</span>
       <span><i className="dot" style={{ background: '#e6ddd2' }} /> Riservato ({res})</span>
-      <span className="cap">Capienza totale: {cap} coperti</span>
+      <span className="cap">
+        {all && zona ? `${zona}: ${z.tavoli} tavoli, ${z.posti} posti · ` : ''}
+        <b>Locale: {tot.tavoli} tavoli, {tot.posti} posti</b>
+      </span>
     </div>
   );
 }

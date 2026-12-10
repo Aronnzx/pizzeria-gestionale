@@ -1,6 +1,6 @@
 /**
- * Dati demo: menu completo con foto, 20 tavoli (sala principale + dehor), 1 titolare, 4 dipendenti
- * (cassa, sala, pizzeria, cucina), 1 cliente con account,
+ * Dati demo: menu completo con foto, 20 tavoli (sala principale + dehor), 1 titolare, 5 dipendenti
+ * (cassa, sala, pizzeria, cucina, bar), 1 cliente con account,
  * turni della settimana, magazzino, una settimana di conti chiusi e qualche tavolo aperto.
  *
  *   npm run db:seed              database vuoto → carica tutto; database già in uso → non fa nulla
@@ -204,9 +204,14 @@ async function seedCustomers(prisma, { userId } = {}) {
 const DEMO_TABLE = 4;
 const DEMO_CODE = 'PIZZA';
 
-/** Account demo arrivati con la versione 2 (cassa e cliente). Non tocca account già esistenti. */
+/** Account demo arrivati con le versioni 2 e 3 (cassa, cliente, bar). Non tocca account già esistenti. */
 async function seedNewAccounts(prisma, hash) {
   const out = {};
+  if (!(await prisma.user.findUnique({ where: { email: 'bar@pizzeria.it' } }))) {
+    out.bar = await prisma.user.create({
+      data: { nome: 'Paola Ricci', email: 'bar@pizzeria.it', ruolo: 'BAR', mansione: 'Barista', reparto: 'BAR', passwordHash: hash },
+    });
+  }
   if (!(await prisma.user.findUnique({ where: { email: 'cassa@pizzeria.it' } }))) {
     out.cassa = await prisma.user.create({
       data: { nome: 'Sofia Esposito', email: 'cassa@pizzeria.it', ruolo: 'CASSA', mansione: 'Cassa', reparto: 'SALA', passwordHash: hash },
@@ -240,8 +245,8 @@ async function upgradeDemo(prisma, log) {
   const added = await syncCatalog(prisma);
   const accounts = await seedNewAccounts(prisma, await bcrypt.hash(DEMO_PASSWORD, 10));
   await seedTableCodes(prisma);
-  await prisma.settings.update({ where: { id: 1 }, data: { demoVersione: 2 } });
-  log(`Dati demo aggiornati alla versione 2: ${added} piatti nuovi, ${Object.keys(accounts).length} account nuovi (cassa, cliente), codici QR dei tavoli.`);
+  await prisma.settings.update({ where: { id: 1 }, data: { demoVersione: 3 } });
+  log(`Dati demo aggiornati: ${added} piatti nuovi, ${Object.keys(accounts).length} account nuovi (cassa, cliente, bar), codici QR dei tavoli.`);
 }
 
 // generatore pseudo-casuale ripetibile
@@ -301,7 +306,7 @@ async function seed(prisma, { reset = false, quiet = false, sync = false } = {})
       const added = await seedCustomers(prisma);
       log(`Pizza Personality: ${Object.keys(added).length} clienti demo aggiunti (una volta sola).`);
     }
-    if (settings && settings.demoVersione < 2) await upgradeDemo(prisma, log);
+    if (settings && settings.demoVersione < 3) await upgradeDemo(prisma, log);
     if (!sync) {
       log('Database già popolato: niente da fare. (npm run seed:sync aggiunge i piatti demo mancanti, SEED_RESET=1 riparte da zero)');
       return;
@@ -325,7 +330,7 @@ async function seed(prisma, { reset = false, quiet = false, sync = false } = {})
   await prisma.stockItem.deleteMany();
 
   await prisma.settings.create({
-    data: { id: 1, nomeLocale: 'Pizzeria Il Forno', orarioApertura: '18:30', orarioChiusura: '23:30', giornoChiusura: 0, coperto: 2, demoVersione: 2 },
+    data: { id: 1, nomeLocale: 'Pizzeria Il Forno', orarioApertura: '18:30', orarioChiusura: '23:30', giornoChiusura: 0, coperto: 2, demoVersione: 3 },
   });
   await syncCatalog(prisma);
   await seedTableCodes(prisma);
@@ -341,7 +346,7 @@ async function seed(prisma, { reset = false, quiet = false, sync = false } = {})
   const luca = await mk('Luca Rossi', 'luca@pizzeria.it', 'PIZZERIA', 'Pizzaiolo', 'FORNO');
   const giulia = await mk('Giulia Bianchi', 'giulia@pizzeria.it', 'CUCINA', 'Aiuto cuoco', 'CUCINA');
   const marco = await mk('Marco Verdi', 'marco@pizzeria.it', 'SALA', 'Servizio sala', 'SALA');
-  const { cassa: sofia } = await seedNewAccounts(prisma, hash);
+  const { cassa: sofia, bar: paola } = await seedNewAccounts(prisma, hash);
 
   // Turni della settimana corrente (lunedì = locale chiuso)
   const monday = new Date();
@@ -359,6 +364,7 @@ async function seed(prisma, { reset = false, quiet = false, sync = false } = {})
   for (const d of [1, 2, 4, 5, 6]) shifts.push({ userId: giulia.id, inizio: at(d, '18:00'), fine: at(d, '23:00'), ruolo: 'CUCINA' });
   for (const d of [1, 3, 4, 5, 6]) shifts.push({ userId: marco.id, inizio: at(d, '18:30'), fine: at(d, '00:00'), ruolo: 'SALA' });
   for (const d of [1, 2, 4, 5, 6]) shifts.push({ userId: sofia.id, inizio: at(d, '18:30'), fine: at(d, '00:30'), ruolo: 'SALA' });
+  for (const d of [1, 3, 4, 5, 6]) shifts.push({ userId: paola.id, inizio: at(d, '18:30'), fine: at(d, '00:00'), ruolo: 'BAR' });
   await prisma.shift.createMany({ data: shifts });
 
   // Storico: conti chiusi negli ultimi 6 giorni
@@ -428,11 +434,11 @@ async function seed(prisma, { reset = false, quiet = false, sync = false } = {})
   const open = [
     [1, 2, 35, 'OCCUPATO', [item('Margherita', 1, 'SERVITO', 25), item('Bufalina', 1, 'SERVITO', 25), item('Birra alla spina 0,4 l', 2, 'SERVITO', 30)]],
     [2, 4, 52, 'OCCUPATO', [item('Tagliere misto', 1, 'SERVITO', 45), item('Margherita', 2, 'IN_PREPARAZIONE', 6), item('Bufalina', 1, 'IN_PREPARAZIONE', 7), item('Acqua 0,75 l', 2, 'SERVITO', 48)]],
-    [7, 6, 18, 'OCCUPATO', [item('Tagliere misto', 1, 'INVIATO', 12), item('Diavola', 2, 'INVIATO', 12, 'Una poco piccante'), item('Capricciosa', 2, 'INVIATO', 12), item('Coca-Cola 33 cl', 4, 'SERVITO', 15)]],
+    [7, 6, 18, 'OCCUPATO', [item('Tagliere misto', 1, 'INVIATO', 12), item('Diavola', 2, 'INVIATO', 12, 'Una poco piccante'), item('Capricciosa', 2, 'INVIATO', 12), item('Coca-Cola 33 cl', 4, 'SERVITO', 15), item('Birra artigianale 0,5 l', 2, 'INVIATO', 4)]],
     [9, 3, 27, 'OCCUPATO', [item('Spaghetti alla carbonara', 1, 'PRONTO', 3), item('Lasagne al forno', 1, 'PRONTO', 3), item('Calice di vino rosso', 2, 'SERVITO', 20)]],
     [11, 4, 41, 'OCCUPATO', [item('Marinara', 3, 'IN_PREPARAZIONE', 9), item('Arancini', 2, 'SERVITO', 30), item('Birra alla spina 0,4 l', 4, 'SERVITO', 35)]],
     [15, 8, 60, 'CONTO', [item('Capricciosa', 2, 'SERVITO', 45), item('Margherita', 3, 'SERVITO', 45), item('Quattro Formaggi', 2, 'SERVITO', 45), item('Frittura di calamari', 1, 'SERVITO', 50), item('Calice di vino rosso', 4, 'SERVITO', 55), item('Tiramisù', 2, 'SERVITO', 10)]],
-    [17, 2, 15, 'OCCUPATO', [item('Caprese', 1, 'IN_PREPARAZIONE', 5), item('Acqua 0,75 l', 1, 'SERVITO', 12)]],
+    [17, 2, 15, 'OCCUPATO', [item('Caprese', 1, 'IN_PREPARAZIONE', 5), item('Acqua 0,75 l', 1, 'SERVITO', 12), item('Calice di vino bianco', 2, 'IN_PREPARAZIONE', 3)]],
     [12, 1, 14, 'OCCUPATO', [item('Margherita', 1, 'INVIATO', 6, 'Con il sushi sopra. Sì, di nuovo.'), item('Acqua 0,75 l', 1, 'SERVITO', 12)]],
   ];
   for (const [num, coperti, m, stato, items] of open) {
@@ -453,7 +459,7 @@ async function seed(prisma, { reset = false, quiet = false, sync = false } = {})
 
   log(`Seed completato. Accesso demo (password "${DEMO_PASSWORD}"):`);
   log(`  titolare:   ${owner.email}`);
-  log(`  personale:  ${sofia.email} (cassa), ${marco.email} (sala), ${luca.email} (pizzeria), ${giulia.email} (cucina)`);
+  log(`  personale:  ${sofia.email} (cassa), ${marco.email} (sala), ${luca.email} (pizzeria), ${giulia.email} (cucina), ${paola.email} (bar)`);
   log(`  cliente:    cliente@pizzeria.it · codice del tavolo ${DEMO_TABLE}: ${DEMO_CODE}`);
 }
 

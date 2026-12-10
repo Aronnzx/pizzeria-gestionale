@@ -93,17 +93,9 @@ const NEXT = {
   ANNULLATO: [],
 };
 
-// Pizzeria e cucina lavorano solo sui piatti del proprio reparto e non li segnano "serviti"
-const REPARTO_DEL_RUOLO = { PIZZERIA: 'FORNO', CUCINA: 'CUCINA' };
-const STATI_PRODUZIONE = ['INVIATO', 'IN_PREPARAZIONE', 'PRONTO'];
-
 async function updateItemsStatus(ids, stato, user) {
   if (stato === 'ANNULLATO' && user.ruolo !== 'OWNER') {
     throw new HttpError(403, 'Solo il titolare può annullare un piatto già inviato');
-  }
-  const rep = REPARTO_DEL_RUOLO[user.ruolo];
-  if (rep && !STATI_PRODUZIONE.includes(stato)) {
-    throw new HttpError(403, 'Dal tuo reparto puoi solo preparare i piatti e segnarli pronti');
   }
   const items = await prisma.orderItem.findMany({
     where: { id: { in: ids } },
@@ -112,8 +104,6 @@ async function updateItemsStatus(ids, stato, user) {
   if (items.length !== new Set(ids).size) throw new HttpError(404, 'Piatto non trovato');
   for (const it of items) {
     assertOpen(it.order);
-    if (rep && it.reparto !== rep) throw new HttpError(403, `${it.product.nome} non è del tuo reparto`);
-    if (rep && !STATI_PRODUZIONE.includes(it.stato)) throw new HttpError(403, `${it.product.nome} è già stato servito`);
     if (it.stato === stato) continue;
     const ok = stato === 'ANNULLATO' ? it.stato !== 'ANNULLATO' : NEXT[it.stato].includes(stato);
     if (!ok) throw new HttpError(409, `Non si può passare da ${it.stato} a ${stato}`);

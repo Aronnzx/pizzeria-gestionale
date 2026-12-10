@@ -5,7 +5,8 @@ const { validate, idParam, startOfDay } = require('../lib/http');
 const { auth, requireRole, RUOLI } = require('../middleware/auth');
 const orders = require('../services/orders');
 
-// Comande: titolare, cassa e sala. Chiudere il conto (incasso): solo titolare e cassa
+// Comande: titolare, cassa e sala vedono e gestiscono tavoli e conti.
+// Aggiungere piatti e collegare un cliente: titolare e sala. Chiudere il conto (incasso): titolare e cassa.
 router.use(auth, requireRole(...RUOLI.SERVIZIO));
 
 // GET /orders/export.csv?from=YYYY-MM-DD&to=YYYY-MM-DD (titolare)
@@ -58,6 +59,7 @@ router.patch('/:id', validate(z.object({ coperti: z.number().int().min(1).max(40
 // PATCH /orders/:id/customer: collega o scollega il cliente abituale seduto al tavolo
 router.patch(
   '/:id/customer',
+  requireRole(...RUOLI.SALA),
   validate(z.object({ customerId: z.number().int().positive().nullable() })),
   async (req, res) => {
     res.json({ order: await orders.setCustomer(idParam(req), req.body.customerId) });
@@ -73,6 +75,7 @@ router.delete('/:id', async (req, res) => {
 // POST /orders/:id/items: aggiunge piatti e li invia in cucina
 router.post(
   '/:id/items',
+  requireRole(...RUOLI.SALA),
   validate(
     z.object({
       items: z

@@ -11,6 +11,13 @@ const nextConfig = {
   outputFileTracingRoot: path.dirname(fileURLToPath(import.meta.url)),
   // permette di provare l'app in sviluppo dal telefono (rete locale o link temporaneo)
   allowedDevOrigins: ['*.trycloudflare.com', '*.loca.lt', '192.168.*.*', '10.*.*.*'],
+  // indirizzi brevi per l'area del personale
+  async redirects() {
+    return [
+      { source: '/personale', destination: '/login', permanent: false },
+      { source: '/staff', destination: '/login', permanent: false },
+    ];
+  },
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${backend}/:path*` }];
   },

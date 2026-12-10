@@ -56,8 +56,22 @@ function Accedi() {
       </form>
       <Link className="btn soft" href={`/registrati?next=${encodeURIComponent(next)}`}>Non hai un account? <b>Registrati</b></Link>
       {DEMO && (
-        <button type="button" className="chip" style={{ alignSelf: 'center' }} onClick={() => { setEmail('cliente@pizzeria.it'); setPassword('pizzeria2026'); }}>
-          <Icon name="sparkle" size={15} /> Prova con il cliente demo
+        <button
+          type="button"
+          className="chip"
+          style={{ alignSelf: 'center' }}
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              router.replace(dest(await login('cliente@pizzeria.it', 'pizzeria2026')));
+            } catch (err) {
+              setError(err.message);
+              setBusy(false);
+            }
+          }}
+        >
+          <Icon name="sparkle" size={15} /> Entra con il cliente demo
         </button>
       )}
       <p className="sm muted" style={{ textAlign: 'center' }}>

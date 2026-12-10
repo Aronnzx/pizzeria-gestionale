@@ -9,7 +9,7 @@ import { useAuth, useToast } from '@/components/providers';
 import { TableCell, TableLegend, useTableActions, zoneOf } from '@/components/Tables';
 import { Empty, ErrorBox, Loading, Modal } from '@/components/ui';
 import { api, useApi } from '@/lib/api';
-import { minutesSince, money } from '@/lib/format';
+import { minutesSince, money, canComandare, REPARTI } from '@/lib/format';
 
 const FASE = {
   INVIATO: ['In cucina', 'warn'],
@@ -50,6 +50,7 @@ const NEXT = { INVIATO: ['IN_PREPARAZIONE', 'Inizia'], IN_PREPARAZIONE: ['PRONTO
 
 export default function DashboardPage() {
   const { user, isOwner } = useAuth();
+  const agisce = canComandare(user); // la cassa vede la coda ma non cambia lo stato dei piatti
   const router = useRouter();
   const toast = useToast();
   const { data: live, error, reload: reloadLive } = useApi('/stats/live', { interval: 10000 });
@@ -143,7 +144,7 @@ export default function DashboardPage() {
           {td ? (
             <>
               <div className="tgrid">{inZone.map((t) => <TableCell key={t.id} t={t} onClick={onTable} />)}</div>
-              <TableLegend tables={inZone} />
+              <TableLegend tables={inZone} all={tables} zona={z} />
             </>
           ) : <Loading />}
         </section>
@@ -184,9 +185,11 @@ export default function DashboardPage() {
                     <div className="nm">{i.quantita} × {i.product.nome} <span className="ttag">T{i.tavolo}</span></div>
                     <span className="m"><Icon name="clock" size={13} /> {minutesSince(i.inviatoIl)} min · {i.stato === 'INVIATO' ? 'in coda' : 'in preparazione'}</span>
                   </div>
-                  <button className="qbtn" onClick={() => advance(i)} title={NEXT[i.stato][1]} aria-label={`${NEXT[i.stato][1]}: ${i.product.nome}, tavolo ${i.tavolo}`}>
-                    <Icon name={i.stato === 'INVIATO' ? 'chef' : 'check'} size={18} />
-                  </button>
+                  {agisce ? (
+                    <button className="qbtn" onClick={() => advance(i)} title={NEXT[i.stato][1]} aria-label={`${NEXT[i.stato][1]}: ${i.product.nome}, tavolo ${i.tavolo}`}>
+                      <Icon name={i.stato === 'INVIATO' ? 'chef' : 'check'} size={18} />
+                    </button>
+                  ) : <span className="tag">{REPARTI[i.reparto]}</span>}
                 </div>
               ))}
               {queue.length > 5 && <Link className="link" href="/cucina">Altri {queue.length - 5} piatti in cucina <Icon name="next" size={16} /></Link>}
@@ -199,7 +202,7 @@ export default function DashboardPage() {
         <section className="panel">
           <div className="panel-h">
             <h2><Icon name="pizza" size={24} /> Top del menù</h2>
-            <Link className="link" href="/menu">Menù completo <Icon name="next" size={16} /></Link>
+            {agisce && <Link className="link" href="/menu">Menù completo <Icon name="next" size={16} /></Link>}
           </div>
           <div className="topmenu">
             {(live?.topMenu || []).map((p) => (
@@ -213,10 +216,21 @@ export default function DashboardPage() {
         <section className="panel">
           <div className="panel-h"><h2><Icon name="bolt" size={24} /> Azioni rapide</h2></div>
           <div className="quick">
-            <button className="btn primary" onClick={() => setPicker('nuova')}><Icon name="plus" size={20} /> Nuova comanda</button>
-            <button className="btn soft" onClick={() => setPicker('apri')}><Icon name="table" size={20} /> Apri tavolo</button>
-            <Link className="btn soft" href="/comande"><Icon name="chef" size={20} /> Invia in cucina</Link>
-            <Link className="btn soft" href="/conto"><Icon name="printer" size={20} /> Stampa conto</Link>
+            {agisce ? (
+              <>
+                <button className="btn primary" onClick={() => setPicker('nuova')}><Icon name="plus" size={20} /> Nuova comanda</button>
+                <button className="btn soft" onClick={() => setPicker('apri')}><Icon name="table" size={20} /> Apri tavolo</button>
+                <Link className="btn soft" href="/comande"><Icon name="chef" size={20} /> Invia in cucina</Link>
+                <Link className="btn soft" href="/conto"><Icon name="printer" size={20} /> Stampa conto</Link>
+              </>
+            ) : (
+              <>
+                <Link className="btn primary" href="/conto"><Icon name="coins" size={20} /> Incassa un conto</Link>
+                <button className="btn soft" onClick={() => setPicker('apri')}><Icon name="table" size={20} /> Apri tavolo</button>
+                <Link className="btn soft" href="/tavoli"><Icon name="clock" size={20} /> Prenotazioni</Link>
+                <Link className="btn soft" href="/conto"><Icon name="printer" size={20} /> Stampa preconto</Link>
+              </>
+            )}
           </div>
         </section>
       </div>

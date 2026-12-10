@@ -21,10 +21,12 @@
   - Il nuovo prezzo vale solo per le comande successive.
   - Un prodotto già ordinato in passato non si elimina: segnalo come non disponibile.
   - **+ Categoria** per crearne una nuova, **Aggiungi prodotto** per un piatto nuovo.
-- **Personale → Dipendenti**: aggiungi un account (nome, email, mansione, **ruolo**, password iniziale). Il ruolo decide cosa può fare: **Cassa** (tavoli, comande e pagamenti), **Sala** (tavoli e comande, non incassa), **Pizzeria** e **Cucina** (solo la coda del proprio reparto). Puoi cambiare ruolo, **Disattivare** chi non lavora più (non può più entrare, nemmeno se era collegato) e reimpostare la **Password**. Gli account dei clienti non compaiono qui.
+- **Personale → Dipendenti**: aggiungi un account (nome, email, mansione, **ruolo**, password iniziale). Il ruolo decide cosa può fare: **Cassa** (tavoli, prenotazioni, conti e pagamenti), **Sala** (tavoli, comande, stato dei piatti, menù, magazzino e clienti; non incassa), **Pizzeria**, **Cucina** e **Bar** (solo visualizzazione della coda del proprio reparto). Puoi cambiare ruolo, **Disattivare** chi non lavora più (non può più entrare, nemmeno se era collegato) e reimpostare la **Password**. Gli account dei clienti non compaiono qui.
 - **Personale → Turni**: scegli la settimana con le frecce e il giorno. I bollini mostrano se forno, cucina e sala sono coperti. **Aggiungi turno**: se l'orario di fine è prima dell'inizio, il turno finisce il giorno dopo (es. 18:00–00:30).
 - **Impostazioni**: nome del locale, orari, coperto a persona (0 se non lo fai pagare), giorno di chiusura, tavoli di sala e dehor e loro posti.
 - **Impostazioni → QR dei tavoli**: ogni tavolo ha un codice. **Stampa tutti i QR** prepara un foglio da ritagliare e mettere sui tavoli. Se un codice finisce in mani sbagliate, **Nuovo codice**: il vecchio QR smette di funzionare.
+
+- **Impostazioni → Dati demo**: **Reset dati demo** cancella tutto e ricarica i dati di prova con gli orari di adesso (ordini degli ultimi minuti, conti chiusi oggi). Usalo prima di una presentazione; dopo il reset tutti devono rientrare.
 
 ## Clienti che ordinano dal telefono
 - La pagina iniziale del sito (`/`) è il **menù pubblico**: chiunque vede piatti, foto e prezzi senza accedere.

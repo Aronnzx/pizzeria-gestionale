@@ -3,13 +3,48 @@
 import { useEffect, useState } from 'react';
 import Icon from '@/components/Icon';
 import { useToast } from '@/components/providers';
-import { ErrorBox, Loading, OwnerOnly, PageTitle, Stepper } from '@/components/ui';
+import { ErrorBox, Loading, Modal, OwnerOnly, PageTitle, Stepper } from '@/components/ui';
 import { Qr, tableUrl } from '@/components/Qr';
 import { api, useApi } from '@/lib/api';
 import { DAYS_FULL } from '@/lib/format';
 import { SALA_IMG } from '@/lib/images';
 
 const STATO = { LIBERO: 'libero', OCCUPATO: 'occupato', CONTO: 'al conto' };
+const DEMO = process.env.NEXT_PUBLIC_DEMO_HINT === '1';
+
+/** Riporta i dati demo a "stasera": ordini degli ultimi minuti, incassi di oggi, tavoli e code coerenti. */
+function DemoReset() {
+  const toast = useToast();
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function reset() {
+    setBusy(true);
+    try {
+      await api('/settings/demo-reset', { method: 'POST' });
+      toast('Dati demo ripristinati: rientra con il tuo account');
+      setTimeout(() => (window.location.href = '/login'), 1200);
+    } catch (e) {
+      toast(e.message, 'error');
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="card stack">
+      <h2 className="h2"><Icon name="clock" size={20} /> Dati demo</h2>
+      <p className="sm muted">Ricarica i dati di prova con gli orari di adesso: tavoli aperti con ordini degli ultimi minuti, conti chiusi oggi, code di pizzeria, cucina e bar. Utile prima di una presentazione.</p>
+      <button className="btn danger" onClick={() => setAsk(true)}>Reset dati demo</button>
+      {ask && (
+        <Modal title="Ripristinare i dati demo?" onClose={() => !busy && setAsk(false)}>
+          <p>Cancella <b>tutti</b> i dati (ordini, clienti, account creati, modifiche al menù) e ricarica quelli demo. Gli account demo tornano con la password <i>di sempre</i>; tutti dovranno rientrare.</p>
+          <div className="frow">
+            <button className="btn soft" onClick={() => setAsk(false)} disabled={busy}>Annulla</button>
+            <button className="btn primary" onClick={reset} disabled={busy}>{busy ? 'Ripristino…' : 'Sì, ripristina'}</button>
+          </div>
+        </Modal>
+      )}
+    </section>
+  );
+}
 
 function Impostazioni() {
   const toast = useToast();
@@ -125,6 +160,7 @@ function Impostazioni() {
           ))}
         </div>
       </section>
+      {DEMO && <DemoReset />}
     </>
   );
 }
