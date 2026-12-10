@@ -2,12 +2,13 @@ const router = require('express').Router();
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const { validate } = require('../lib/http');
-const { auth } = require('../middleware/auth');
+const { auth, requireRole, RUOLI, repartoDi } = require('../middleware/auth');
 
-router.use(auth);
+router.use(auth, requireRole(...RUOLI.PERSONALE));
 
 // GET /kitchen/queue?reparto=FORNO&vista=coda|pronti
 // Coda in ordine di arrivo: la comanda più vecchia è la prima da preparare.
+// Pizzeria e cucina vedono sempre e solo il proprio reparto, qualunque filtro chiedano.
 router.get(
   '/queue',
   validate(
@@ -18,7 +19,8 @@ router.get(
     'query',
   ),
   async (req, res) => {
-    const { reparto, vista } = req.valid;
+    const { vista } = req.valid;
+    const reparto = repartoDi(req.user) || req.valid.reparto;
     const items = await prisma.orderItem.findMany({
       where: {
         order: { stato: 'APERTO' },
@@ -53,6 +55,7 @@ router.get(
     });
     const c = Object.fromEntries(counts.map((x) => [x.stato, x._count._all]));
     res.json({
+      reparto,
       batches: [...groups.values()],
       conteggi: { coda: (c.INVIATO || 0) + (c.IN_PREPARAZIONE || 0), pronti: c.PRONTO || 0 },
     });

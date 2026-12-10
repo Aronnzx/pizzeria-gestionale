@@ -1,9 +1,10 @@
 import './globals.css';
 import { AuthProvider, ToastProvider } from '@/components/providers';
+import { CartProvider } from '@/components/Shop';
 
 export const metadata = {
-  title: 'Gestionale Pizzeria',
-  description: 'Tavoli, comande, cucina e conti della pizzeria',
+  title: 'Pizzeria Il Forno · Menù e ordini al tavolo',
+  description: 'Sfoglia il menù, ordina dal tavolo con il QR e chiedi il conto dal telefono. Gestionale per sala, cassa, pizzeria e cucina.',
 };
 
 export const viewport = {
@@ -27,7 +28,9 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         <AuthProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <CartProvider>{children}</CartProvider>
+          </ToastProvider>
         </AuthProvider>
       </body>
     </html>

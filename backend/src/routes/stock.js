@@ -2,9 +2,9 @@ const router = require('express').Router();
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const { validate, idParam, HttpError } = require('../lib/http');
-const { auth, requireRole } = require('../middleware/auth');
+const { auth, requireRole, RUOLI } = require('../middleware/auth');
 
-router.use(auth);
+router.use(auth, requireRole(...RUOLI.SERVIZIO));
 
 const itemSchema = z.object({
   nome: z.string().trim().min(2, 'nome troppo corto').max(60),
@@ -14,7 +14,7 @@ const itemSchema = z.object({
   sogliaMinima: z.coerce.number().min(0).max(1_000_000).default(0),
 });
 
-// GET /stock: magazzino (tutti)
+// GET /stock: magazzino (servizio)
 router.get('/', async (req, res) => {
   const items = await prisma.stockItem.findMany({ orderBy: [{ categoria: 'asc' }, { nome: 'asc' }] });
   res.json({ items });
@@ -36,7 +36,7 @@ router.delete('/:id', requireRole('OWNER'), async (req, res) => {
   res.json({ ok: true });
 });
 
-// PATCH /stock/:id/adjust (tutti): carico (+) o scarico (-) della merce
+// PATCH /stock/:id/adjust (servizio): carico (+) o scarico (-) della merce
 router.patch(
   '/:id/adjust',
   validate(z.object({ delta: z.coerce.number().refine((n) => n !== 0, 'quantità diversa da zero').refine((n) => Math.abs(n) <= 100000, 'quantità troppo grande') })),

@@ -40,7 +40,7 @@ async function openTable(tableId, coperti, userId) {
     if (!table) throw new HttpError(404, 'Tavolo non trovato');
     const r = await tx.table.updateMany({
       where: { id: tableId, stato: 'LIBERO' },
-      data: { stato: 'OCCUPATO', riservatoAlle: null, riservatoNome: '' }, // il cliente prenotato si è seduto
+      data: { stato: 'OCCUPATO', riservatoAlle: null, riservatoNome: '', riservatoIl: null }, // il cliente prenotato si è seduto
     });
     if (r.count === 0) throw new HttpError(409, `Il tavolo ${table.numero} è già aperto`);
     const order = await tx.order.create({ data: { tableId, userId, coperti } });
@@ -49,7 +49,8 @@ async function openTable(tableId, coperti, userId) {
   return withTotals(await loadOrder(id));
 }
 
-async function addItems(orderId, items) {
+/** Aggiunge piatti alla comanda e li manda in cucina. `daCliente`: inviati dal telefono del cliente. */
+async function addItems(orderId, items, { daCliente = false } = {}) {
   const order = await loadOrder(orderId);
   assertOpen(order);
   const ids = [...new Set(items.map((i) => i.productId))];
@@ -73,6 +74,7 @@ async function addItems(orderId, items) {
           prezzoUnitario: p.prezzo,
           reparto: p.reparto,
           inviatoIl: now,
+          daCliente,
         };
       }),
     }),
@@ -91,9 +93,17 @@ const NEXT = {
   ANNULLATO: [],
 };
 
+// Pizzeria e cucina lavorano solo sui piatti del proprio reparto e non li segnano "serviti"
+const REPARTO_DEL_RUOLO = { PIZZERIA: 'FORNO', CUCINA: 'CUCINA' };
+const STATI_PRODUZIONE = ['INVIATO', 'IN_PREPARAZIONE', 'PRONTO'];
+
 async function updateItemsStatus(ids, stato, user) {
   if (stato === 'ANNULLATO' && user.ruolo !== 'OWNER') {
     throw new HttpError(403, 'Solo il titolare può annullare un piatto già inviato');
+  }
+  const rep = REPARTO_DEL_RUOLO[user.ruolo];
+  if (rep && !STATI_PRODUZIONE.includes(stato)) {
+    throw new HttpError(403, 'Dal tuo reparto puoi solo preparare i piatti e segnarli pronti');
   }
   const items = await prisma.orderItem.findMany({
     where: { id: { in: ids } },
@@ -102,6 +112,8 @@ async function updateItemsStatus(ids, stato, user) {
   if (items.length !== new Set(ids).size) throw new HttpError(404, 'Piatto non trovato');
   for (const it of items) {
     assertOpen(it.order);
+    if (rep && it.reparto !== rep) throw new HttpError(403, `${it.product.nome} non è del tuo reparto`);
+    if (rep && !STATI_PRODUZIONE.includes(it.stato)) throw new HttpError(403, `${it.product.nome} è già stato servito`);
     if (it.stato === stato) continue;
     const ok = stato === 'ANNULLATO' ? it.stato !== 'ANNULLATO' : NEXT[it.stato].includes(stato);
     if (!ok) throw new HttpError(409, `Non si può passare da ${it.stato} a ${stato}`);
@@ -161,10 +173,12 @@ async function closeOrder(orderId, pagamento) {
     const order = await loadOrder(orderId, tx);
     assertOpen(order);
     const t = computeTotals(order, s.coperto);
-    await tx.order.update({
-      where: { id: orderId },
+    // update condizionale: se due casse chiudono lo stesso conto insieme, solo una ci riesce
+    const r = await tx.order.updateMany({
+      where: { id: orderId, stato: 'APERTO' },
       data: { stato: 'CHIUSO', totale: t.totale, pagamento, chiusoIl: new Date() },
     });
+    if (r.count === 0) throw new HttpError(409, 'Il conto di questo tavolo è già stato chiuso');
     await tx.table.update({ where: { id: order.tableId }, data: { stato: 'LIBERO' } });
     return order.id;
   });

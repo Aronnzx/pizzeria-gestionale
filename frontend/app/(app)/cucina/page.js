@@ -5,7 +5,7 @@ import { Thumb } from '@/components/Photo';
 import { useAuth, useToast } from '@/components/providers';
 import { Empty, ErrorBox, Loading, Modal, PageTitle, StatePill } from '@/components/ui';
 import { api, useApi } from '@/lib/api';
-import { REPARTI, minutesSince } from '@/lib/format';
+import { REPARTI, minutesSince, repartoDi } from '@/lib/format';
 
 const NEXT = {
   INVIATO: ['IN_PREPARAZIONE', 'Inizia', 'soft'],
@@ -16,7 +16,10 @@ const NEXT = {
 export default function CucinaPage() {
   const { user, isOwner } = useAuth();
   const toast = useToast();
-  const [reparto, setReparto] = useState(['FORNO', 'CUCINA', 'BAR'].includes(user.reparto) ? user.reparto : 'TUTTI');
+  // pizzeria e cucina: reparto fisso, solo preparare e segnare pronto (anche il backend lo impone)
+  const mio = repartoDi(user);
+  const [scelto, setReparto] = useState('TUTTI');
+  const reparto = mio || scelto;
   const [vista, setVista] = useState('coda');
   const [cancel, setCancel] = useState(null);
   const [esauriti, setEsauriti] = useState(false);
@@ -44,16 +47,20 @@ export default function CucinaPage() {
 
   return (
     <>
-      <PageTitle icon="chef" right={<button className="btn soft sm" onClick={() => setEsauriti(true)}><Icon name="alert" size={16} /> Segna esaurito</button>}>
-        Cucina
+      <PageTitle icon={mio === 'FORNO' ? 'pizza' : 'chef'} right={!mio && <button className="btn soft sm" onClick={() => setEsauriti(true)}><Icon name="alert" size={16} /> Segna esaurito</button>}>
+        {mio ? `Coda ${mio === 'FORNO' ? 'pizzeria' : 'cucina'}` : 'Cucina'}
       </PageTitle>
-      <div className="chips" role="group" aria-label="Reparto">
-        {['TUTTI', 'FORNO', 'CUCINA', 'BAR'].map((r) => (
-          <button key={r} className={`chip ${reparto === r ? 'on' : ''}`} onClick={() => setReparto(r)} aria-pressed={reparto === r}>
-            {r === 'TUTTI' ? 'Tutti' : REPARTI[r]}
-          </button>
-        ))}
-      </div>
+      {mio ? (
+        <p className="hint">Vedi solo i piatti {mio === 'FORNO' ? 'del forno' : 'della cucina'}. Tocca <b>Inizia</b> e poi <b>Pronto</b>: la sala riceve l&apos;avviso e porta i piatti al tavolo.</p>
+      ) : (
+        <div className="chips" role="group" aria-label="Reparto">
+          {['TUTTI', 'FORNO', 'CUCINA', 'BAR'].map((r) => (
+            <button key={r} className={`chip ${reparto === r ? 'on' : ''}`} onClick={() => setReparto(r)} aria-pressed={reparto === r}>
+              {r === 'TUTTI' ? 'Tutti' : REPARTI[r]}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={vista === 'coda'} className={`tab ${vista === 'coda' ? 'on' : ''}`} onClick={() => setVista('coda')}>In coda ({c.coda})</button>
         <button role="tab" aria-selected={vista === 'pronti'} className={`tab ${vista === 'pronti' ? 'on' : ''}`} onClick={() => setVista('pronti')}>Pronti ({c.pronti})</button>
@@ -75,6 +82,7 @@ export default function CucinaPage() {
                 <div>
                   {b.items.map((i) => {
                     const [next, label, cls] = NEXT[i.stato];
+                    const puo = !(mio && next === 'SERVITO'); // "servito" lo segna la sala
                     return (
                       <div key={i.id} className="kitem">
                         <div className="row" style={{ alignItems: 'flex-start', gap: 10, minWidth: 0 }}>
@@ -82,7 +90,11 @@ export default function CucinaPage() {
                           <div style={{ minWidth: 0 }}>
                           <div className="nm"><b>{i.quantita} ×</b> {i.product.nome}</div>
                           {i.note && <span className="notetxt">{i.note}</span>}
-                          <div className="meta"><StatePill stato={i.stato} small /><span className="tag">{REPARTI[i.reparto]}</span></div>
+                          <div className="meta">
+                            <StatePill stato={i.stato} small />
+                            {!mio && <span className="tag">{REPARTI[i.reparto]}</span>}
+                            {i.daCliente && <span className="tag qr-tag"><Icon name="phone" size={12} /> dal tavolo</span>}
+                          </div>
                           </div>
                         </div>
                         <div className="acts">
@@ -91,18 +103,20 @@ export default function CucinaPage() {
                               <Icon name="x" size={18} />
                             </button>
                           )}
-                          <button
-                            className={`btn ${cls} sm`}
-                            onClick={() => setStato([i.id], next, next === 'PRONTO' ? `${i.quantita} × ${i.product.nome} pronto per il Tavolo ${b.tavolo}. Avviso inviato alla sala.` : null)}
-                          >
-                            {label}
-                          </button>
+                          {puo && (
+                            <button
+                              className={`btn ${cls} sm`}
+                              onClick={() => setStato([i.id], next, next === 'PRONTO' ? `${i.quantita} × ${i.product.nome} pronto per il Tavolo ${b.tavolo}. Avviso inviato alla sala.` : null)}
+                            >
+                              {label}
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
                   })}
                 </div>
-                {b.items.length > 1 && (
+                {b.items.length > 1 && !(mio && vista === 'pronti') && (
                   <button
                     className="btn soft sm"
                     onClick={() =>
@@ -122,7 +136,7 @@ export default function CucinaPage() {
         </div>
       ) : (
         <Empty title={vista === 'coda' ? 'Nessuna comanda in coda' : 'Nessun piatto in attesa di essere servito'}>
-          {reparto !== 'TUTTI' ? `Filtro: ${REPARTI[reparto]}. ` : ''}La lista si aggiorna da sola.
+          {reparto !== 'TUTTI' && !mio ? `Filtro: ${REPARTI[reparto]}. ` : ''}La lista si aggiorna da sola.
         </Empty>
       )}
       <p className="sm muted" style={{ textAlign: 'center' }}>Ordine di arrivo: la comanda più vecchia è in alto. In rosso oltre 15 minuti.</p>

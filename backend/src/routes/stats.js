@@ -1,10 +1,10 @@
 const router = require('express').Router();
 const prisma = require('../lib/prisma');
 const { startOfDay, money } = require('../lib/http');
-const { auth, requireRole } = require('../middleware/auth');
+const { auth, requireRole, RUOLI } = require('../middleware/auth');
 const { getSettings } = require('../services/settings');
 
-router.use(auth);
+router.use(auth, requireRole(...RUOLI.SERVIZIO));
 
 const DAY = 24 * 60 * 60 * 1000;
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -33,7 +33,7 @@ async function topProducts(since, take) {
   }));
 }
 
-// GET /stats/live: dashboard operativa (titolare e dipendenti, senza incassi)
+// GET /stats/live: dashboard operativa (titolare, cassa e sala; senza incassi)
 router.get('/live', async (req, res) => {
   const now = new Date();
   const start = startOfDay(now);

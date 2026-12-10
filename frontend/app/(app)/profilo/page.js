@@ -4,7 +4,7 @@ import Icon from '@/components/Icon';
 import { useAuth, useToast } from '@/components/providers';
 import { PageTitle } from '@/components/ui';
 import { api } from '@/lib/api';
-import { REPARTI } from '@/lib/format';
+import { RUOLI } from '@/lib/format';
 
 export default function ProfiloPage() {
   const { user, logout, isOwner } = useAuth();
@@ -31,13 +31,13 @@ export default function ProfiloPage() {
       <PageTitle icon="user">Profilo</PageTitle>
       <div className="split">
         <section className="card person">
-          <span className="avatar"><Icon name={isOwner ? 'crown' : 'user'} size={24} /></span>
+          <span className="avatar"><Icon name={RUOLI[user.ruolo]?.[1] || 'user'} size={24} /></span>
           <div>
             <b>{user.nome}</b>
-            <span className="muted">{user.mansione || (isOwner ? 'Titolare' : REPARTI[user.reparto])}</span>
+            <span className="muted">{user.mansione || RUOLI[user.ruolo]?.[0]}</span>
             <div className="sm muted">{user.email}</div>
           </div>
-          <span className={`pill ${isOwner ? 'bad' : 'ok'}`}>{isOwner ? 'Titolare' : 'Dipendente'}</span>
+          <span className={`pill ${isOwner ? 'bad' : 'ok'}`}>{RUOLI[user.ruolo]?.[0] || 'Personale'}</span>
           <div className="person-acts">
             <button className="btn ghost" onClick={logout}><Icon name="logout" size={18} /> Esci</button>
           </div>

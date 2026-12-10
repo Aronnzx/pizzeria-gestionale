@@ -14,7 +14,8 @@ export const weekday = (d) => (new Date(d).getDay() + 6) % 7; // 0 = lunedì
 
 export const REPARTI = { FORNO: 'Forno', CUCINA: 'Cucina', BAR: 'Bar', SALA: 'Sala' };
 export const REPARTO_TO = { FORNO: 'al forno', CUCINA: 'in cucina', BAR: 'al bar', SALA: 'in sala' };
-export const MANSIONI = { Pizzaiolo: 'FORNO', 'Aiuto cuoco': 'CUCINA', Cuoco: 'CUCINA', 'Servizio sala': 'SALA', Barista: 'BAR' };
+// mansione proposta per ogni ruolo quando il titolare crea un account
+export const MANSIONI = { Cassa: 'CASSA', 'Servizio sala': 'SALA', Barista: 'SALA', Pizzaiolo: 'PIZZERIA', Cuoco: 'CUCINA', 'Aiuto cuoco': 'CUCINA' };
 
 export const STATI = {
   INVIATO: ['In coda', 'warn'],
@@ -52,9 +53,33 @@ export function addDays(d, n) {
   return x;
 }
 
-/** Pagina iniziale in base a ruolo e reparto. */
+/* ---------- ruoli ---------- */
+// [etichetta, icona, descrizione] di ogni ruolo
+export const RUOLI = {
+  OWNER: ['Titolare', 'crown', 'Tutto, compresi incassi, personale e impostazioni'],
+  CASSA: ['Cassa', 'coins', 'Tavoli, comande e pagamenti'],
+  SALA: ['Sala', 'table', 'Tavoli, comande e servizio ai tavoli'],
+  PIZZERIA: ['Pizzeria', 'pizza', 'Solo la coda del forno: prepara e segna pronto'],
+  CUCINA: ['Cucina', 'chef', 'Solo la coda della cucina: prepara e segna pronto'],
+  CLIENTE: ['Cliente', 'person', 'Ordina dal tavolo con il QR'],
+};
+export const RUOLI_PERSONALE = ['CASSA', 'SALA', 'PIZZERIA', 'CUCINA'];
+// gruppi uguali a quelli del backend (middleware/auth.js)
+export const isServizio = (u) => ['OWNER', 'CASSA', 'SALA'].includes(u?.ruolo);
+export const canIncassare = (u) => ['OWNER', 'CASSA'].includes(u?.ruolo);
+export const isCoda = (u) => ['PIZZERIA', 'CUCINA'].includes(u?.ruolo);
+export const repartoDi = (u) => ({ PIZZERIA: 'FORNO', CUCINA: 'CUCINA' })[u?.ruolo] || null;
+
+/** Pagina iniziale in base al ruolo. */
 export function homeFor(user) {
-  if (!user) return '/login';
-  if (user.ruolo === 'STAFF' && ['FORNO', 'CUCINA', 'BAR'].includes(user.reparto)) return '/cucina';
+  if (!user) return '/';
+  if (user.ruolo === 'CLIENTE') return '/ordina';
+  if (isCoda(user)) return '/cucina';
   return '/dashboard';
+}
+
+/** Indirizzo di ritorno dopo l'accesso: solo pagine di questo sito (niente redirect verso altri domini). */
+export function safeNext(next, fallback = '/ordina') {
+  if (typeof next !== 'string' || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return fallback;
+  return next;
 }

@@ -1,10 +1,11 @@
 const router = require('express').Router();
 const { z } = require('zod');
 const { validate, idParam } = require('../lib/http');
-const { auth } = require('../middleware/auth');
+const { auth, requireRole, RUOLI } = require('../middleware/auth');
 const orders = require('../services/orders');
 
-router.use(auth);
+// Stato dei piatti: tutto il personale; pizzeria e cucina solo i piatti del proprio reparto (controllo nel servizio)
+router.use(auth, requireRole(...RUOLI.PERSONALE));
 
 const stato = z.enum(['INVIATO', 'IN_PREPARAZIONE', 'PRONTO', 'SERVITO', 'ANNULLATO']);
 

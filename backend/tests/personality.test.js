@@ -12,11 +12,13 @@ async function login(email) {
 
 let owner;
 let staff;
+let cassa;
 let margherita;
 
 beforeAll(async () => {
   owner = await login('titolare@pizzeria.it');
   staff = await login('marco@pizzeria.it');
+  cassa = await login('cassa@pizzeria.it');
   margherita = await prisma.product.findFirst({ where: { nome: 'Margherita' } });
 });
 
@@ -31,7 +33,7 @@ async function visit(customerId, items) {
   const id = open.body.order.id;
   await staff.patch(`/orders/${id}/customer`).send({ customerId }).expect(200);
   await staff.post(`/orders/${id}/items`).send({ items }).expect(201);
-  const closed = await staff.post(`/orders/${id}/close`).send({ pagamento: 'CARTA' }).expect(200);
+  const closed = await cassa.post(`/orders/${id}/close`).send({ pagamento: 'CARTA' }).expect(200);
   return closed.body.order;
 }
 
@@ -136,7 +138,7 @@ describe('Pizza Personality: nuovo cliente, abitudini e traguardi', () => {
     const t7 = await prisma.table.findFirst({ where: { numero: 7 } });
     const order = (await staff.get(`/tables/${t7.id}/order`).expect(200)).body.order;
     expect(order.customer).toMatchObject({ id: sara.id, nome: 'Silvia M.' });
-    const closed = await staff.post(`/orders/${order.id}/close`).send({ pagamento: 'CONTANTI' }).expect(200);
+    const closed = await cassa.post(`/orders/${order.id}/close`).send({ pagamento: 'CONTANTI' }).expect(200);
     expect(closed.body.order.eventi.map((e) => [e.tipo, e.chiave])).toContainEqual(['TRAGUARDO', '5']);
     const p = (await staff.get(`/customers/${sara.id}`).expect(200)).body.customer;
     expect(p.visite).toBe(5);

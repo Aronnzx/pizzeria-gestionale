@@ -2,9 +2,10 @@ const router = require('express').Router();
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const { validate, idParam, HttpError } = require('../lib/http');
-const { auth, requireRole } = require('../middleware/auth');
+const { auth, requireRole, RUOLI } = require('../middleware/auth');
 
-router.use(auth);
+// Menù interno (anche i piatti esauriti): titolare, cassa e sala
+router.use(auth, requireRole(...RUOLI.SERVIZIO));
 
 const schema = z.object({
   nome: z.string().trim().min(2).max(40),

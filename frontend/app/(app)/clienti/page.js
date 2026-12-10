@@ -72,6 +72,7 @@ export default function ClientiPage() {
                   {c.ultimaVisita ? ` · ultima ${dateShort(c.ultimaVisita)}` : ''}
                 </span>
                 {c.preferito && <span className="sm pp-pref1">Preferito: {c.preferito}</span>}
+                {c.account && <span className="tag qr-tag" style={{ marginLeft: 0 }}><Icon name="phone" size={12} /> Ordina dal telefono</span>}
                 {c.abitudini.length > 0 && (
                   <span className="pp-tags">
                     {c.abitudini.map((a) => (

@@ -2,10 +2,11 @@ const router = require('express').Router();
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const { validate, idParam, startOfDay } = require('../lib/http');
-const { auth, requireRole } = require('../middleware/auth');
+const { auth, requireRole, RUOLI } = require('../middleware/auth');
 const orders = require('../services/orders');
 
-router.use(auth);
+// Comande: titolare, cassa e sala. Chiudere il conto (incasso): solo titolare e cassa
+router.use(auth, requireRole(...RUOLI.SERVIZIO));
 
 // GET /orders/export.csv?from=YYYY-MM-DD&to=YYYY-MM-DD (titolare)
 router.get(
@@ -99,6 +100,7 @@ router.post('/:id/request-bill', async (req, res) => {
 // POST /orders/:id/close: chiude il conto e libera il tavolo
 router.post(
   '/:id/close',
+  requireRole(...RUOLI.CASSA),
   validate(z.object({ pagamento: z.enum(['CONTANTI', 'CARTA']) })),
   async (req, res) => {
     res.json({ order: await orders.closeOrder(idParam(req), req.body.pagamento) });
