@@ -24,13 +24,18 @@ const STAFF = [
   ['/scontrini', 'receipt', 'Studio Scontrini', 'Template di cortesia'],
   ['/menu', 'book', 'Menù', 'Piatti e disponibilità'],
   ['/magazzino', 'box', 'Magazzino', 'Scorte'],
-  ['/conto', 'receipt', 'Conto', 'Chiudi e stampa'],
+  ['/conto', 'receipt', 'Preconto', 'Stampa per il tavolo'],
   ['/turni', 'cal', 'Turni', 'I miei turni'],
   ['/profilo', 'user', 'Profilo', 'Password ed esci'],
 ];
+const CASSA = [
+  ['/cucina', 'chef', 'Cucina', 'Coda di forno, cucina e bar'],
+  ...STAFF.filter(([h]) => h !== '/conto'),
+];
 
 export default function AltroPage() {
-  const { isOwner } = useAuth();
+  const { user } = useAuth();
+  const list = user.ruolo === 'OWNER' ? OWNER : user.ruolo === 'CASSA' ? CASSA : STAFF;
   const { data: s } = useApi('/settings');
   return (
     <>
@@ -43,7 +48,7 @@ export default function AltroPage() {
         </div>
       </div>
       <div className="altro">
-        {(isOwner ? OWNER : STAFF).map(([href, icon, label, desc]) => (
+        {list.map(([href, icon, label, desc]) => (
           <Link key={href} href={href} className="hubc">
             <Icon name={icon} size={28} />
             <b>{label}</b>

@@ -2,17 +2,17 @@ const router = require('express').Router();
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const { validate } = require('../lib/http');
-const { auth, requireRole } = require('../middleware/auth');
+const { auth, requireRole, RUOLI } = require('../middleware/auth');
 const { getSettings } = require('../services/settings');
 
-router.use(auth);
+router.use(auth, requireRole(...RUOLI.PERSONALE));
 
 // template dello Studio Scontrini (testi e immagini sono nel frontend)
 const TEMPLATE = ['il-solito', 'missione-pizza', 'pizza-royal', 'duello-forno', 'pizzeria-cinema', 'minimal', 'custom'];
 
 const ora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'formato HH:MM');
 
-// GET /settings (tutti: serve per il coperto e il nome del locale)
+// GET /settings (personale: coperto e nome del locale; i clienti usano /public/info)
 router.get('/', async (req, res) => res.json({ settings: await getSettings() }));
 
 // PUT /settings (titolare): orari e configurazione

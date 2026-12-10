@@ -2,9 +2,10 @@ const router = require('express').Router();
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const { validate, idParam, HttpError } = require('../lib/http');
-const { auth, requireRole } = require('../middleware/auth');
+const { auth, requireRole, RUOLI } = require('../middleware/auth');
 
-router.use(auth);
+// Menù interno (anche i piatti esauriti): titolare, cassa e sala. Il menù pubblico è in routes/public.js
+router.use(auth, requireRole(...RUOLI.SERVIZIO));
 
 const productSchema = z.object({
   nome: z.string().trim().min(2, 'nome troppo corto').max(60),
@@ -21,7 +22,7 @@ const productSchema = z.object({
   categoryId: z.number().int().positive(),
 });
 
-// GET /products: menu (tutti)
+// GET /products: menu (servizio)
 router.get('/', async (req, res) => {
   const products = await prisma.product.findMany({
     include: { category: true },
@@ -57,7 +58,7 @@ router.delete('/:id', requireRole('OWNER'), async (req, res) => {
   res.json({ ok: true });
 });
 
-// PATCH /products/:id/availability (tutti): segna esaurito / disponibile
+// PATCH /products/:id/availability (servizio): segna esaurito / disponibile
 router.patch('/:id/availability', validate(z.object({ disponibile: z.boolean() })), async (req, res) => {
   const product = await prisma.product.update({
     where: { id: idParam(req) },

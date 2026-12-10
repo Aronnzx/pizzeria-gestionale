@@ -45,6 +45,8 @@ app.use('/settings', require('./routes/settings'));
 app.use('/notifications', require('./routes/notifications'));
 app.use('/stock', require('./routes/stock'));
 app.use('/customers', require('./routes/customers'));
+app.use('/public', require('./routes/public'));
+app.use('/cliente', require('./routes/cliente'));
 
 app.use(notFound);
 app.use(errorHandler);

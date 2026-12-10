@@ -1,32 +1,41 @@
-# Manuale dei dipendenti
+# Manuale del personale
 
-**Accesso**: email e password ricevute dal titolare. Chi lavora in sala arriva sulla **Dashboard** (tavoli, comande attive, coda cucina), chi è al forno, in cucina o al bar arriva sulla **Cucina** già filtrata sul proprio reparto. La sessione dura 8 ore (un turno).
+**Accesso**: dalla pagina **Accesso del personale** (`/login`) con email e password ricevute dal titolare. Ogni account ha un **ruolo** che decide cosa vedi; il controllo è fatto anche dal server, quindi una pagina non permessa risponde "403" anche chiamando l'API a mano. La sessione dura 8 ore (un turno).
 
-## Sala
+| Ruolo | Arriva su | Può fare |
+|---|---|---|
+| **Cassa** | Dashboard | tavoli, comande, coda di tutti i reparti, **chiude i conti e registra i pagamenti** |
+| **Sala** | Dashboard | tavoli, prenotazioni, comande, "servito", preconto (non incassa) |
+| **Pizzeria** | Coda pizzeria | solo la coda del **forno**: Inizia e Pronto |
+| **Cucina** | Coda cucina | solo la coda della **cucina**: Inizia e Pronto |
+
+Le bevande (reparto bar) le prepara e le segna la sala o la cassa dalla pagina **Cucina**, filtro **Bar**.
+
+## Sala e cassa
 1. **Tavoli**: scegli **Sala principale** o **Dehor**. Verde = libero, rosso = occupato (persone e minuti), giallo = ha chiesto il conto, grigio = riservato con l'orario. Il bollino verde ✓ indica piatti pronti da portare.
-2. Tocca un tavolo **libero** → scegli quante persone → **Apri tavolo**. Con **Prenota per stasera** lo riservi a un orario e un nome; quando il cliente arriva, tocca il tavolo e aprilo.
+2. Tocca un tavolo **libero** → scegli quante persone → **Apri tavolo**. Con **Prenota per stasera** lo riservi a un orario e un nome (la prenotazione vale solo per quella sera); quando il cliente arriva, tocca il tavolo e aprilo.
 3. **Comanda**: scegli la categoria, tocca **+** sui piatti, aggiungi una nota se serve (es. "senza basilico"), poi **Invia in cucina**. Ogni piatto va da solo al reparto giusto (forno, cucina o bar).
-4. I piatti esauriti sono grigi e non si possono ordinare.
-5. Quando la cucina segna un piatto pronto, arriva un avviso (campanella in alto) e il tavolo compare in **Da servire**: portalo e tocca **Servito**.
-6. Se il cliente chiede il conto: **Il tavolo chiede il conto**.
-7. **Conto**: scegli il tavolo, controlla il totale (con il coperto), **Chiudi conto**, scegli Carta o Contanti e conferma. Il tavolo torna libero. **Stampa preconto** per darlo al cliente.
+4. **Ordini dei clienti**: i clienti con un account possono ordinare dal telefono inquadrando il QR del tavolo. I loro piatti arrivano in cucina come gli altri, con la scritta **dal tavolo**, e la campanella avvisa "nuovo ordine dal cliente". Un cliente non può aprire da solo un tavolo **prenotato**: fallo accomodare tu aprendo il tavolo, poi potrà ordinare.
+5. I piatti esauriti sono grigi e non si possono ordinare.
+6. Quando un piatto è pronto arriva un avviso (campanella) e il tavolo compare in **Da servire**: portalo e tocca **Servito**.
+7. Se il cliente chiede il conto (a voce o dal telefono): **Il tavolo chiede il conto**; il tavolo diventa giallo.
+8. **Cassa** (solo ruolo Cassa e titolare): scegli il tavolo, controlla il totale (con il coperto), **Chiudi conto**, scegli Carta o Contanti e conferma. Il tavolo torna libero. La **sala** vede la stessa pagina come **Preconto**: può stamparlo ma non incassare.
 
 Tavolo aperto per sbaglio e ancora senza piatti? Nella comanda c'è **Libera il tavolo**.
 
-## Forno, cucina, bar
-1. **Cucina**: scegli il reparto in alto (Forno, Cucina, Bar o Tutti).
-2. **In coda**: le comande in ordine di arrivo, la più vecchia in alto. In rosso quelle che aspettano da più di 15 minuti.
-3. **Inizia** quando cominci a preparare, **Pronto** quando è fatto (la sala riceve l'avviso). **Tutto pronto** segna in una volta tutta la comanda del tavolo.
-4. Finito un ingrediente? **Segna esaurito** e tocca il prodotto.
+## Pizzeria e cucina
+1. Si apre direttamente **la tua coda**: vedi solo i piatti del tuo reparto, in ordine di arrivo, la comanda più vecchia in alto. In rosso quelle che aspettano da più di 15 minuti.
+2. **Inizia** quando cominci a preparare, **Pronto** quando è fatto (la sala riceve l'avviso). **Tutto pronto** segna in una volta tutta la comanda del tavolo.
+3. **Pronti** mostra i piatti che la sala deve ancora portare: li segna "serviti" la sala.
 
-La schermata si aggiorna da sola ogni 5 secondi.
+La schermata si aggiorna da sola ogni 5 secondi. Nel menu trovi anche **Turni** e **Profilo**.
 
-## Menù e magazzino
-- **Menù**: vedi piatti e prezzi e puoi segnare un piatto **Esaurito** o di nuovo **Disponibile**.
+## Menù e magazzino (cassa e sala)
+- **Menù**: vedi piatti e prezzi e puoi segnare un piatto **Esaurito** o di nuovo **Disponibile** (anche da **Cucina → Segna esaurito**).
 - **Magazzino**: tocca **+** su un articolo per registrare la merce arrivata (carico) o usata (scarico).
 
 ## Turni
 **Turni** mostra i tuoi turni della settimana; con le frecce vedi le settimane successive. Per un cambio chiedi al titolare.
 
 ## Profilo
-Tocca **DIPENDENTE** in alto a destra → **Profilo e password** oppure **Esci**. Sul telefono, Menù, Magazzino, Conto e Turni sono nella voce **Altro**.
+Tocca il tuo ruolo in alto a destra (es. **CASSA**) → **Profilo e password** oppure **Esci**. Sul telefono, le pagine che non sono nella barra in basso sono nella voce **Altro**.

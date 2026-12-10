@@ -67,7 +67,7 @@ function MyShifts() {
 }
 
 function ShiftForm({ day, users, onClose, onSaved }) {
-  const active = users.filter((u) => u.attivo && u.ruolo === 'STAFF');
+  const active = users.filter((u) => u.attivo && u.ruolo !== 'OWNER' && u.ruolo !== 'CLIENTE');
   const [f, setF] = useState({ userId: active[0]?.id || '', inizio: '18:00', fine: '23:30', ruolo: active[0]?.reparto || 'SALA' });
   const [err, setErr] = useState('');
   const toast = useToast();

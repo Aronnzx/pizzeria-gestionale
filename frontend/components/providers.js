@@ -30,21 +30,31 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (email, password) => {
     const { user: u } = await api('/auth/login', { method: 'POST', body: { email, password } });
     setUser(u);
+    // i clienti hanno qualche dato in più in /me (consenso Pizza Personality)
+    if (u.ruolo === 'CLIENTE') return (await refresh()) || u;
     return u;
-  }, []);
+  }, [refresh]);
+
+  // registrazione di un nuovo cliente: entra subito con il nuovo account
+  const register = useCallback(async (body) => {
+    const { user: u } = await api('/auth/register', { method: 'POST', body });
+    await refresh();
+    return u;
+  }, [refresh]);
 
   const logout = useCallback(async () => {
+    const cliente = user?.ruolo === 'CLIENTE';
     try {
       await api('/auth/logout', { method: 'POST' });
     } finally {
       setUser(null);
-      window.location.href = '/login';
+      window.location.href = cliente ? '/' : '/login';
     }
-  }, []);
+  }, [user]);
 
   const value = useMemo(
-    () => ({ user, loading, login, logout, refresh, isOwner: user?.ruolo === 'OWNER' }),
-    [user, loading, login, logout, refresh],
+    () => ({ user, loading, login, register, logout, refresh, isOwner: user?.ruolo === 'OWNER' }),
+    [user, loading, login, register, logout, refresh],
   );
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }

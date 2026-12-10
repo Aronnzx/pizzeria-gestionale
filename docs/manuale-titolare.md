@@ -21,12 +21,19 @@
   - Il nuovo prezzo vale solo per le comande successive.
   - Un prodotto già ordinato in passato non si elimina: segnalo come non disponibile.
   - **+ Categoria** per crearne una nuova, **Aggiungi prodotto** per un piatto nuovo.
-- **Personale → Dipendenti**: aggiungi un account (nome, email, mansione, password iniziale), modifica i dati, **Disattiva** chi non lavora più (non può più entrare, nemmeno se era collegato), **Password** per reimpostarla.
+- **Personale → Dipendenti**: aggiungi un account (nome, email, mansione, **ruolo**, password iniziale). Il ruolo decide cosa può fare: **Cassa** (tavoli, comande e pagamenti), **Sala** (tavoli e comande, non incassa), **Pizzeria** e **Cucina** (solo la coda del proprio reparto). Puoi cambiare ruolo, **Disattivare** chi non lavora più (non può più entrare, nemmeno se era collegato) e reimpostare la **Password**. Gli account dei clienti non compaiono qui.
 - **Personale → Turni**: scegli la settimana con le frecce e il giorno. I bollini mostrano se forno, cucina e sala sono coperti. **Aggiungi turno**: se l'orario di fine è prima dell'inizio, il turno finisce il giorno dopo (es. 18:00–00:30).
 - **Impostazioni**: nome del locale, orari, coperto a persona (0 se non lo fai pagare), giorno di chiusura, tavoli di sala e dehor e loro posti.
+- **Impostazioni → QR dei tavoli**: ogni tavolo ha un codice. **Stampa tutti i QR** prepara un foglio da ritagliare e mettere sui tavoli. Se un codice finisce in mani sbagliate, **Nuovo codice**: il vecchio QR smette di funzionare.
+
+## Clienti che ordinano dal telefono
+- La pagina iniziale del sito (`/`) è il **menù pubblico**: chiunque vede piatti, foto e prezzi senza accedere.
+- Per ordinare il cliente crea un account (**Registrati**) o accede, inquadra il QR del tavolo (o scrive il codice) e invia il carrello. Se il tavolo è libero si apre da solo; se è già aperto, i piatti si aggiungono alla stessa comanda.
+- Dal telefono il cliente vede il **preconto** con lo stato di ogni piatto e può **chiedere il conto**: il pagamento lo registra sempre la cassa.
+- Se alla registrazione sceglie **Ricordami**, il suo profilo entra in **Clienti** (Pizza Personality) e i suoi ordini contano come visite. Può togliere il consenso quando vuole: il profilo viene cancellato.
 
 ## Servizio
-Il titolare può fare tutto quello che fa il personale (vedi il manuale dei dipendenti). In più, solo il titolare in **Cucina** può **annullare** un piatto già inviato con la ✕: sparisce dalla coda e dal conto.
+Il titolare può fare tutto quello che fanno cassa, sala, pizzeria e cucina (vedi il manuale del personale). In più, solo il titolare in **Cucina** può **annullare** un piatto già inviato con la ✕: sparisce dalla coda e dal conto.
 
 ## Profilo
 Tocca **TITOLARE** in alto a destra → **Profilo e password** oppure **Esci**.

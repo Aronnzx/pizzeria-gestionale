@@ -1,4 +1,5 @@
 // Schema del gestionale pizzeria: le 9 tabelle della Fase 5 + magazzino + Pizza Personality (clienti)
+// Ruoli: titolare, cassa, sala, pizzeria, cucina e cliente (account per ordinare dal tavolo)
 
 generator client {
   provider   = "prisma-client-js"
@@ -13,7 +14,11 @@ datasource db {
 
 enum Ruolo {
   OWNER
-  STAFF
+  CASSA
+  SALA
+  PIZZERIA
+  CUCINA
+  CLIENTE
 }
 
 enum Reparto {
@@ -57,7 +62,7 @@ model User {
   nome          String
   email         String         @unique
   passwordHash  String
-  ruolo         Ruolo          @default(STAFF)
+  ruolo         Ruolo          @default(SALA)
   mansione      String         @default("")
   reparto       Reparto        @default(SALA)
   attivo        Boolean        @default(true)
@@ -65,6 +70,8 @@ model User {
   shifts        Shift[]
   orders        Order[]
   notifications Notification[]
+  // account cliente: profilo Pizza Personality collegato (solo se ha dato il consenso)
+  cliente       Customer?
 
   @@map("users")
 }
@@ -105,6 +112,10 @@ model Table {
   // prenotazione del giorno: orario HH:MM e nome del cliente
   riservatoAlle String?
   riservatoNome String      @default("")
+  // giorno della prenotazione: il giorno dopo la prenotazione scade da sola
+  riservatoIl   DateTime?
+  // codice del QR sul tavolo: serve al cliente per ordinare da quel tavolo
+  codice        String?     @unique
   orders        Order[]
 
   @@map("tables")
@@ -147,6 +158,8 @@ model OrderItem {
   reparto        Reparto
   inviatoIl      DateTime    @default(now())
   aggiornatoIl   DateTime    @updatedAt
+  // inviato dal cliente con il telefono (QR del tavolo) invece che dal cameriere
+  daCliente      Boolean     @default(false)
 
   @@index([stato, reparto])
   @@map("order_items")
@@ -193,6 +206,8 @@ model Settings {
   scontrinoTesti    Json    @default("{}")
   // i clienti demo si caricano una volta sola: se il titolare li cancella non tornano
   clientiDemo       Boolean @default(false)
+  // versione dei dati demo già caricati (2 = ruoli, account cliente, menù da 10 voci)
+  demoVersione      Int     @default(0)
 
   @@map("settings")
 }
@@ -213,6 +228,9 @@ model Customer {
   // piatto preferito detto dal cliente, anche se non è nel menù
   preferito       String  @default("")
   consenso Boolean         @default(false)
+  // account con cui il cliente ordina dal tavolo (facoltativo)
+  userId   Int?            @unique
+  user     User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   creatoIl DateTime        @default(now())
   orders   Order[]
   events   CustomerEvent[]

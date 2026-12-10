@@ -12,7 +12,16 @@ export class ApiError extends Error {
  * Chiamata all'API. Le richieste passano da /api (proxy di Next.js verso Express),
  * così il cookie httpOnly del login viaggia in automatico.
  */
-export async function api(path, { method = 'GET', body } = {}) {
+const inFlight = new Map();
+
+export function api(path, opts = {}) {
+  if ((opts.method || 'GET') !== 'GET') return request(path, opts);
+  // GET uguali partiti nello stesso momento (menu laterale + pagina): una sola richiesta al server
+  if (!inFlight.has(path)) inFlight.set(path, request(path, opts).finally(() => inFlight.delete(path)));
+  return inFlight.get(path);
+}
+
+async function request(path, { method = 'GET', body } = {}) {
   let res;
   try {
     res = await fetch(`/api${path}`, {
@@ -33,7 +42,9 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
   if (!res.ok) {
     if (res.status === 401 && path !== '/me' && !path.startsWith('/auth/') && typeof window !== 'undefined') {
-      window.location.href = '/login';
+      // sessione scaduta: i clienti tornano al loro accesso, il personale a quello del gestionale
+      const here = window.location.pathname;
+      window.location.href = path.startsWith('/cliente') ? `/accedi?next=${encodeURIComponent(here)}` : '/login';
     }
     throw new ApiError(res.status, data?.error || (res.status >= 500 ? 'Il server non risponde, riprova tra poco' : 'Richiesta non riuscita'));
   }

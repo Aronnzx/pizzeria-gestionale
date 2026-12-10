@@ -4,21 +4,22 @@ import Icon from '@/components/Icon';
 import { useToast } from '@/components/providers';
 import { ErrorBox, Loading, Modal, OwnerOnly, PageTitle, PersonaleTabs } from '@/components/ui';
 import { api, useApi } from '@/lib/api';
-import { MANSIONI, REPARTI } from '@/lib/format';
+import { MANSIONI, RUOLI, RUOLI_PERSONALE } from '@/lib/format';
 
 function UserForm({ user, onClose, onSaved }) {
   const toast = useToast();
-  const [f, setF] = useState(user ? { ...user, password: '' } : { nome: '', email: '', mansione: 'Servizio sala', reparto: 'SALA', password: '' });
+  const [f, setF] = useState(user ? { ...user, password: '' } : { nome: '', email: '', mansione: 'Servizio sala', ruolo: 'SALA', password: '' });
   const [err, setErr] = useState('');
   const set = (k) => (e) => {
     const v = e.target.value;
-    setF((x) => ({ ...x, [k]: v, ...(k === 'mansione' && MANSIONI[v] ? { reparto: MANSIONI[v] } : {}) }));
+    setF((x) => ({ ...x, [k]: v, ...(k === 'mansione' && MANSIONI[v] && !user ? { ruolo: MANSIONI[v] } : {}) }));
   };
   async function save(e) {
     e.preventDefault();
     setErr('');
     if (!user && f.password.length < 8) return setErr('La password iniziale deve avere almeno 8 caratteri.');
-    const body = { nome: f.nome.trim(), email: f.email.trim(), mansione: f.mansione, reparto: f.reparto };
+    const body = { nome: f.nome.trim(), email: f.email.trim(), mansione: f.mansione };
+    if (f.ruolo !== 'OWNER') body.ruolo = f.ruolo;
     if (!user) body.password = f.password;
     try {
       if (user) await api(`/users/${user.id}`, { method: 'PUT', body });
@@ -42,12 +43,13 @@ function UserForm({ user, onClose, onSaved }) {
             </select>
           </div>
           <div className="field">
-            <label htmlFor="u-rep">Reparto</label>
-            <select id="u-rep" value={f.reparto} onChange={set('reparto')}>
-              {Object.entries(REPARTI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <label htmlFor="u-ruolo">Ruolo (cosa può fare)</label>
+            <select id="u-ruolo" value={f.ruolo} onChange={set('ruolo')} disabled={f.ruolo === 'OWNER'}>
+              {(f.ruolo === 'OWNER' ? ['OWNER'] : RUOLI_PERSONALE).map((r) => <option key={r} value={r}>{RUOLI[r][0]}</option>)}
             </select>
           </div>
         </div>
+        <p className="sm muted"><Icon name={RUOLI[f.ruolo]?.[1] || 'user'} size={15} /> {RUOLI[f.ruolo]?.[2]}</p>
         {!user && (
           <div className="field"><label htmlFor="u-pw">Password iniziale (almeno 8 caratteri)</label><input id="u-pw" type="text" value={f.password} onChange={set('password')} autoComplete="new-password" /></div>
         )}
@@ -91,7 +93,7 @@ function Dipendenti() {
   const [form, setForm] = useState(null);
   const [reset, setReset] = useState(null);
   if (loading && !data) return <Loading />;
-  const staff = (data?.users || []).filter((u) => u.ruolo === 'STAFF');
+  const staff = (data?.users || []).filter((u) => u.ruolo !== 'OWNER');
 
   async function toggle(u) {
     try {
@@ -113,7 +115,8 @@ function Dipendenti() {
             <span className="avatar"><Icon name="user" size={24} /></span>
             <div style={{ minWidth: 0 }}>
               <b>{u.nome}</b>
-              <span className="muted">{u.mansione || REPARTI[u.reparto]}</span>
+              <span className="muted">{u.mansione || RUOLI[u.ruolo]?.[0]}</span>
+              <div><span className="tag"><Icon name={RUOLI[u.ruolo]?.[1] || 'user'} size={13} /> {RUOLI[u.ruolo]?.[0]}</span></div>
               <div className="sm muted" style={{ overflowWrap: 'anywhere' }}>{u.email}</div>
             </div>
             <span className={`pill ${u.attivo ? 'ok' : 'off'}`}>{u.attivo ? <><Icon name="check" size={15} stroke={2.6} /> Attivo</> : 'Disattivato'}</span>

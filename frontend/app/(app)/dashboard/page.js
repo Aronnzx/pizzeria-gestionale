@@ -49,7 +49,7 @@ function Clock() {
 const NEXT = { INVIATO: ['IN_PREPARAZIONE', 'Inizia'], IN_PREPARAZIONE: ['PRONTO', 'Segna pronto'] };
 
 export default function DashboardPage() {
-  const { isOwner } = useAuth();
+  const { user, isOwner } = useAuth();
   const router = useRouter();
   const toast = useToast();
   const { data: live, error, reload: reloadLive } = useApi('/stats/live', { interval: 10000 });
@@ -87,8 +87,8 @@ export default function DashboardPage() {
     <>
       <div className="hrow welcome">
         <div>
-          <h1>Benvenuto, {nome}</h1>
-          <p className="muted">Gestione servizio in tempo reale</p>
+          <h1>Buon servizio, {user.nome.split(' ')[0]}</h1>
+          <p className="muted">{nome} · servizio in tempo reale</p>
         </div>
         <Clock />
       </div>

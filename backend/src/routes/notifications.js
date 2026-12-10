@@ -2,14 +2,14 @@ const router = require('express').Router();
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const { validate } = require('../lib/http');
-const { auth } = require('../middleware/auth');
+const { auth, requireRole, RUOLI } = require('../middleware/auth');
 
-router.use(auth);
+router.use(auth, requireRole(...RUOLI.PERSONALE));
 
-/** Notifiche visibili all'utente: le sue personali e quelle del suo reparto (il titolare vede la sala). */
+/** Notifiche visibili all'utente: le sue personali e quelle del suo reparto (titolare e cassa vedono la sala). */
 function visibleWhere(user) {
   const reparti = [user.reparto];
-  if (user.ruolo === 'OWNER' && !reparti.includes('SALA')) reparti.push('SALA');
+  if (['OWNER', 'CASSA', 'SALA'].includes(user.ruolo) && !reparti.includes('SALA')) reparti.push('SALA');
   const since = new Date(Date.now() - 12 * 60 * 60 * 1000);
   return { letta: false, creataIl: { gte: since }, OR: [{ userId: user.id }, { reparto: { in: reparti } }] };
 }

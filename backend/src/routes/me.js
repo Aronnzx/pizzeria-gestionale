@@ -7,8 +7,25 @@ const { auth } = require('../middleware/auth');
 
 router.use(auth);
 
-// GET /me: utente collegato e suo ruolo
-router.get('/', (req, res) => res.json({ user: req.user }));
+// GET /me: utente collegato e suo ruolo (per i clienti: se il locale lo ricorda con Pizza Personality)
+router.get('/', async (req, res) => {
+  if (req.user.ruolo !== 'CLIENTE') return res.json({ user: req.user });
+  const profilo = await prisma.customer.findUnique({ where: { userId: req.user.id }, select: { id: true } });
+  res.json({ user: { ...req.user, ricordami: !!profilo } });
+});
+
+// PUT /me/ricordami (clienti): attiva o toglie il consenso a Pizza Personality.
+// Togliendolo il profilo viene cancellato (gli ordini restano, senza nome).
+router.put('/ricordami', validate(z.object({ attivo: z.boolean() })), async (req, res) => {
+  if (req.user.ruolo !== 'CLIENTE') throw new HttpError(403, 'Solo per gli account cliente');
+  const profilo = await prisma.customer.findUnique({ where: { userId: req.user.id } });
+  if (req.body.attivo && !profilo) {
+    await prisma.customer.create({ data: { nome: req.user.nome, consenso: true, userId: req.user.id } });
+  } else if (!req.body.attivo && profilo) {
+    await prisma.customer.delete({ where: { id: profilo.id } });
+  }
+  res.json({ ricordami: req.body.attivo });
+});
 
 // PUT /me/password: cambio della propria password
 router.put(

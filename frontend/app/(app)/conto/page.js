@@ -3,10 +3,10 @@ import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Icon from '@/components/Icon';
-import { useToast } from '@/components/providers';
+import { useAuth, useToast } from '@/components/providers';
 import { Empty, ErrorBox, Loading, Modal, PageTitle } from '@/components/ui';
 import { api, useApi } from '@/lib/api';
-import { hhmm, money } from '@/lib/format';
+import { canIncassare, hhmm, money } from '@/lib/format';
 import { Celebrations, TemplateThumb } from '@/components/Personality';
 import { TEMPLATES } from '@/lib/personality';
 
@@ -48,6 +48,8 @@ function ClosedModal({ order, settings, onClose }) {
 }
 
 function Conto() {
+  const { user } = useAuth();
+  const cassa = canIncassare(user); // la sala vede il preconto, incassa solo la cassa
   const params = useSearchParams();
   const router = useRouter();
   const toast = useToast();
@@ -94,7 +96,7 @@ function Conto() {
 
   return (
     <>
-      <PageTitle icon="receipt">Conto</PageTitle>
+      <PageTitle icon={cassa ? 'coins' : 'receipt'}>{cassa ? 'Cassa' : 'Preconto'}</PageTitle>
       <ErrorBox error={error} onRetry={reload} />
       {!open.length ? (
         <Empty icon="receipt" title="Nessun tavolo aperto">I conti da chiudere compaiono qui.</Empty>
@@ -144,14 +146,18 @@ function Conto() {
                 </section>
               </div>
               <div>
-                {pending > 0 && (
+                {pending > 0 && cassa && (
                   <div className="warnbox">
                     {pending === 1 ? '1 piatto non è ancora stato servito.' : `${pending} piatti non sono ancora stati serviti.`} Puoi chiudere lo stesso, ma controlla con la cucina.
                   </div>
                 )}
-                <button className="btn primary big" onClick={() => setClosing('CARTA')}>
-                  <Icon name="receipt" size={22} /> Chiudi conto
-                </button>
+                {cassa ? (
+                  <button className="btn primary big" onClick={() => setClosing('CARTA')}>
+                    <Icon name="receipt" size={22} /> Chiudi conto
+                  </button>
+                ) : (
+                  <p className="hint"><Icon name="coins" size={16} /> Il pagamento lo registra la <b>cassa</b>: il tavolo è già nella sua lista{order.table.stato === 'CONTO' ? ' come “conto richiesto”' : ''}.</p>
+                )}
                 <div className="row wrap">
                   <Link className="btn soft" href={`/comanda/${order.table.id}`}><Icon name="cloche" size={18} /> Apri la comanda</Link>
                   <a className="btn soft" href={`/stampa/${order.id}?tipo=conto`} target="_blank" rel="noopener"><Icon name="printer" size={18} /> Stampa preconto</a>

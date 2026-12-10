@@ -2,14 +2,17 @@ const router = require('express').Router();
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const { validate, idParam, HttpError, money } = require('../lib/http');
-const { auth, requireRole } = require('../middleware/auth');
+const { auth, requireRole, RUOLI } = require('../middleware/auth');
 const orders = require('../services/orders');
 const { getSettings } = require('../services/settings');
+const { setNewCode, clearStaleReservations } = require('../services/tables');
 
-router.use(auth);
+// Tavoli e comande: titolare, cassa e sala (la configurazione dei tavoli solo il titolare)
+router.use(auth, requireRole(...RUOLI.SERVIZIO));
 
 // GET /tables: mappa tavoli con lo stato e un riepilogo della comanda aperta
 router.get('/', async (req, res) => {
+  await clearStaleReservations();
   const settings = await getSettings();
   const tables = await prisma.table.findMany({
     orderBy: { numero: 'asc' },
@@ -86,7 +89,7 @@ router.patch(
     if (req.body.ora && table.stato !== 'LIBERO') throw new HttpError(409, `Il tavolo ${table.numero} è occupato`);
     const updated = await prisma.table.update({
       where: { id },
-      data: { riservatoAlle: req.body.ora, riservatoNome: req.body.ora ? req.body.nome : '' },
+      data: { riservatoAlle: req.body.ora, riservatoNome: req.body.ora ? req.body.nome : '', riservatoIl: req.body.ora ? new Date() : null },
     });
     res.json({ table: updated });
   },
@@ -100,7 +103,15 @@ const tableSchema = z.object({
 });
 
 router.post('/', requireRole('OWNER'), validate(tableSchema), async (req, res) => {
-  res.status(201).json({ table: await prisma.table.create({ data: req.body }) });
+  const table = await prisma.table.create({ data: req.body });
+  res.status(201).json({ table: await setNewCode(table.id) });
+});
+
+// POST /tables/:id/codice (titolare): nuovo codice QR (il vecchio QR smette di funzionare)
+router.post('/:id/codice', requireRole('OWNER'), async (req, res) => {
+  const id = idParam(req);
+  if (!(await prisma.table.findUnique({ where: { id } }))) throw new HttpError(404, 'Tavolo non trovato');
+  res.json({ table: await setNewCode(id) });
 });
 
 router.put('/:id', requireRole('OWNER'), validate(tableSchema.partial()), async (req, res) => {

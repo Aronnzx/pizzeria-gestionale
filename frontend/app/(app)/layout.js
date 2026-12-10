@@ -7,37 +7,63 @@ import Oven from '@/components/Oven';
 import { useAuth } from '@/components/providers';
 import { Loading } from '@/components/ui';
 import { api, useApi } from '@/lib/api';
-import { hhmm } from '@/lib/format';
+import { RUOLI, homeFor, hhmm, isCoda } from '@/lib/format';
 
 // [percorso, icona, etichetta, badge, dove compare: 'all' | 'side' (solo menu laterale) | 'mobile' (solo barra in basso)]
-const OWNER_NAV = [
-  ['/dashboard', 'home', 'Dashboard', null, 'all'],
-  ['/tavoli', 'table', 'Tavoli', 'pronti', 'all'],
-  ['/comande', 'clipboard', 'Comande', 'comande', 'all'],
-  ['/cucina', 'chef', 'Cucina', 'coda', 'all'],
-  ['/clienti', 'people', 'Clienti', null, 'side'],
-  ['/menu', 'book', 'Menù', null, 'side'],
-  ['/magazzino', 'box', 'Magazzino', null, 'side'],
-  ['/scontrini', 'receipt', 'Studio Scontrini', null, 'side'],
-  ['/report', 'report', 'Report', null, 'side'],
-  ['/dipendenti', 'users', 'Personale', null, 'side'],
-  ['/impostazioni', 'gear', 'Impostazioni', null, 'side'],
-  ['/altro', 'dots', 'Altro', null, 'mobile'],
-];
-const STAFF_NAV = [
-  ['/dashboard', 'home', 'Dashboard', null, 'all'],
-  ['/tavoli', 'table', 'Tavoli', 'pronti', 'all'],
-  ['/comande', 'clipboard', 'Comande', 'comande', 'all'],
-  ['/cucina', 'chef', 'Cucina', 'coda', 'all'],
-  ['/clienti', 'people', 'Clienti', null, 'side'],
-  ['/menu', 'book', 'Menù', null, 'side'],
-  ['/magazzino', 'box', 'Magazzino', null, 'side'],
-  ['/scontrini', 'receipt', 'Studio Scontrini', null, 'side'],
-  ['/turni', 'cal', 'Turni', null, 'side'],
-  ['/altro', 'dots', 'Altro', null, 'mobile'],
-];
+const NAV = {
+  OWNER: [
+    ['/dashboard', 'home', 'Dashboard', null, 'all'],
+    ['/tavoli', 'table', 'Tavoli', 'pronti', 'all'],
+    ['/comande', 'clipboard', 'Comande', 'comande', 'all'],
+    ['/cucina', 'chef', 'Cucina', 'coda', 'all'],
+    ['/conto', 'receipt', 'Conto', 'conto', 'side'],
+    ['/clienti', 'people', 'Clienti', null, 'side'],
+    ['/menu', 'book', 'Menù', null, 'side'],
+    ['/magazzino', 'box', 'Magazzino', null, 'side'],
+    ['/scontrini', 'receipt', 'Studio Scontrini', null, 'side'],
+    ['/report', 'report', 'Report', null, 'side'],
+    ['/dipendenti', 'users', 'Personale', null, 'side'],
+    ['/impostazioni', 'gear', 'Impostazioni', null, 'side'],
+    ['/altro', 'dots', 'Altro', null, 'mobile'],
+  ],
+  // la cassa: tavoli e pagamenti in primo piano
+  CASSA: [
+    ['/dashboard', 'home', 'Dashboard', null, 'all'],
+    ['/tavoli', 'table', 'Tavoli', 'pronti', 'all'],
+    ['/conto', 'coins', 'Cassa', 'conto', 'all'],
+    ['/comande', 'clipboard', 'Comande', 'comande', 'all'],
+    ['/cucina', 'chef', 'Cucina', 'coda', 'side'],
+    ['/clienti', 'people', 'Clienti', null, 'side'],
+    ['/menu', 'book', 'Menù', null, 'side'],
+    ['/magazzino', 'box', 'Magazzino', null, 'side'],
+    ['/scontrini', 'receipt', 'Studio Scontrini', null, 'side'],
+    ['/turni', 'cal', 'Turni', null, 'side'],
+    ['/altro', 'dots', 'Altro', null, 'mobile'],
+  ],
+  SALA: [
+    ['/dashboard', 'home', 'Dashboard', null, 'all'],
+    ['/tavoli', 'table', 'Tavoli', 'pronti', 'all'],
+    ['/comande', 'clipboard', 'Comande', 'comande', 'all'],
+    ['/cucina', 'chef', 'Cucina', 'coda', 'all'],
+    ['/conto', 'receipt', 'Preconto', 'conto', 'side'],
+    ['/clienti', 'people', 'Clienti', null, 'side'],
+    ['/menu', 'book', 'Menù', null, 'side'],
+    ['/magazzino', 'box', 'Magazzino', null, 'side'],
+    ['/scontrini', 'receipt', 'Studio Scontrini', null, 'side'],
+    ['/turni', 'cal', 'Turni', null, 'side'],
+    ['/altro', 'dots', 'Altro', null, 'mobile'],
+  ],
+  // pizzeria e cucina: solo la propria coda (il backend blocca comunque il resto con 403)
+  CODA: [
+    ['/cucina', 'chef', 'La mia coda', 'coda', 'all'],
+    ['/turni', 'cal', 'Turni', null, 'all'],
+    ['/profilo', 'user', 'Profilo', null, 'all'],
+  ],
+};
 // pagine raggiungibili dalla voce "Altro" sul telefono
 const ALTRO = ['/altro', '/clienti', '/scontrini', '/menu', '/magazzino', '/report', '/dipendenti', '/turni', '/impostazioni', '/profilo', '/conto'];
+// pagine che pizzeria e cucina possono aprire
+const PAGINE_CODA = ['/cucina', '/turni', '/profilo'];
 
 function Bell() {
   const { data, reload } = useApi('/notifications', { interval: 10000 });
@@ -78,7 +104,7 @@ function Bell() {
 }
 
 function UserMenu() {
-  const { user, isOwner, logout } = useAuth();
+  const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -86,10 +112,11 @@ function UserMenu() {
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, []);
+  const [label, icon] = RUOLI[user.ruolo] || ['Personale', 'person'];
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      <button className={`role ${isOwner ? 'owner' : 'staff'}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Utente ${user.nome}`}>
-        <Icon name={isOwner ? 'crown' : 'person'} size={16} /> {isOwner ? 'TITOLARE' : 'DIPENDENTE'} <Icon name="chevron" size={14} />
+      <button className={`role ${user.ruolo === 'OWNER' ? 'owner' : 'staff'}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Utente ${user.nome}, ${label}`}>
+        <Icon name={icon} size={16} /> {label.toUpperCase()} <Icon name="chevron" size={14} />
       </button>
       {open && (
         <div className="usermenu" onClick={() => setOpen(false)}>
@@ -98,6 +125,7 @@ function UserMenu() {
             <div className="sm muted">{user.mansione || user.email}</div>
           </div>
           <Link href="/profilo"><Icon name="user" size={18} /> Profilo e password</Link>
+          <Link href="/"><Icon name="book" size={18} /> Menù pubblico</Link>
           <button onClick={logout}><Icon name="logout" size={18} /> Esci</button>
         </div>
       )}
@@ -105,24 +133,34 @@ function UserMenu() {
   );
 }
 
-function Nav({ isOwner }) {
-  const path = usePathname();
-  const { data: tables } = useApi('/tables', { interval: 10000 });
+/** Contatori dei badge: tavoli per chi è in sala, coda del reparto per pizzeria e cucina. */
+function useBadges(user) {
+  const coda = isCoda(user);
+  const { data: tables } = useApi(coda ? null : '/tables', { interval: 10000 });
+  const { data: queue } = useApi(coda ? '/kitchen/queue' : null, { interval: 10000 });
+  if (coda) return { coda: queue?.conteggi.coda || 0 };
   const t = tables?.tables || [];
-  const counts = {
+  return {
     pronti: t.reduce((s, x) => s + (x.ordine?.pronti.length || 0), 0),
     coda: t.reduce((s, x) => s + (x.ordine?.inCucina || 0), 0),
     comande: t.filter((x) => x.ordine).length,
+    conto: t.filter((x) => x.stato === 'CONTO').length,
   };
-  const items = isOwner ? OWNER_NAV : STAFF_NAV;
+}
+
+function Nav({ user }) {
+  const path = usePathname();
+  const counts = useBadges(user);
+  const isOwner = user.ruolo === 'OWNER';
+  const items = isCoda(user) ? NAV.CODA : NAV[user.ruolo] || NAV.SALA;
   const active = (href) => {
-    if (href === '/altro') return ALTRO.some((p) => path.startsWith(p));
+    if (href === '/altro') return ALTRO.some((p) => path.startsWith(p)) && !items.some(([h, , , , w]) => w !== 'side' && h !== '/altro' && path.startsWith(h));
     if (href === '/comande') return path.startsWith('/comand');
     if (href === '/dipendenti') return path.startsWith('/dipendenti') || (isOwner && path.startsWith('/turni'));
     return path.startsWith(href);
   };
   return (
-    <nav className="nav" aria-label="Navigazione principale">
+    <nav className={`nav ${isCoda(user) ? 'nav-coda' : ''}`} aria-label="Navigazione principale">
       {items.map(([href, icon, label, badge, where]) => {
         const on = active(href);
         const cls = [on ? 'on' : '', where === 'side' ? 'side-only' : '', where === 'mobile' ? 'mobile-only' : ''].join(' ');
@@ -139,22 +177,27 @@ function Nav({ isOwner }) {
 }
 
 export default function AppLayout({ children }) {
-  const { user, loading, isOwner } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
-  const { data: s } = useApi(user ? '/settings' : null);
+  const path = usePathname();
+  const coda = isCoda(user);
+  const vietata = !user || user.ruolo === 'CLIENTE' || (coda && !PAGINE_CODA.some((p) => path.startsWith(p)));
+  const { data: s } = useApi(user && user.ruolo !== 'CLIENTE' ? '/settings' : null);
 
   useEffect(() => {
-    if (!loading && !user) router.replace('/login');
-  }, [user, loading, router]);
+    if (loading) return;
+    if (!user) router.replace('/login');
+    else if (vietata) router.replace(homeFor(user)); // clienti all'area cliente, pizzeria e cucina alla coda
+  }, [user, loading, vietata, router]);
 
-  if (loading || !user) return <Loading />;
+  if (loading || vietata) return <Loading />;
   const nome = s?.settings.nomeLocale || 'Pizzeria';
   const [first, ...rest] = nome.split(' ');
 
   return (
     <div className={`shell ${s?.settings.animazioni === false ? 'still' : ''}`}>
       <header className="top">
-        <Link href="/dashboard" className="brand" aria-label="Dashboard">
+        <Link href={homeFor(user)} className="brand" aria-label="Pagina iniziale">
           <Logo width={50} />
           <div>
             <b>{first}</b>
@@ -169,7 +212,7 @@ export default function AppLayout({ children }) {
         </div>
       </header>
       <div className="body">
-        <Nav isOwner={isOwner} />
+        <Nav user={user} />
         <main className="main">{children}</main>
       </div>
     </div>

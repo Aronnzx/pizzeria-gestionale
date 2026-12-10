@@ -2,9 +2,9 @@ const router = require('express').Router();
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const { validate, idParam, HttpError, startOfDay } = require('../lib/http');
-const { auth, requireRole } = require('../middleware/auth');
+const { auth, requireRole, RUOLI } = require('../middleware/auth');
 
-router.use(auth);
+router.use(auth, requireRole(...RUOLI.PERSONALE));
 
 const rangeSchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -32,7 +32,7 @@ function range(q) {
 
 const userSelect = { select: { id: true, nome: true, mansione: true, reparto: true, attivo: true } };
 
-// GET /shifts/me: i miei turni (tutti)
+// GET /shifts/me: i miei turni (tutto il personale)
 router.get('/me', validate(rangeSchema, 'query'), async (req, res) => {
   const shifts = await prisma.shift.findMany({
     where: { userId: req.user.id, inizio: range(req.valid) },

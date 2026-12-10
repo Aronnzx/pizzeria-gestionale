@@ -86,7 +86,9 @@ export default function ComandaPage() {
   // "il solito": aggiunge i piatti alla bozza (si possono sempre togliere prima di inviare)
   function addSolito(list) {
     const ok = list.filter((i) => byId.get(i.productId)?.disponibile);
-    ok.forEach((i) => setLine(i.productId, { q: (lines[i.productId]?.q || 0) + i.quantita }));
+    const add = {};
+    ok.forEach((i) => (add[i.productId] = (add[i.productId] || 0) + i.quantita));
+    Object.entries(add).forEach(([pid, q]) => setLine(Number(pid), { q: (lines[pid]?.q || 0) + q }));
     setWelcome(null);
     if (ok.length) toast(`Aggiunto: ${ok.map((i) => `${i.quantita} × ${byId.get(i.productId).nome}`).join(', ')}. Controlla e invia.`);
   }
@@ -226,6 +228,7 @@ export default function ComandaPage() {
                   <li key={i.id} className={i.stato === 'ANNULLATO' ? 'strike' : ''}>
                     <div>
                       {i.quantita} × {i.product.nome}
+                      {i.daCliente && <span className="tag qr-tag"><Icon name="phone" size={12} /> dal tavolo</span>}
                       {i.note && <span className="notetxt">{i.note}</span>}
                     </div>
                     <span className="row" style={{ gap: 8 }}>

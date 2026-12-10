@@ -13,10 +13,12 @@ async function login(email) {
 
 let owner;
 let staff;
+let cassa;
 
 beforeAll(async () => {
   owner = await login('titolare@pizzeria.it');
   staff = await login('marco@pizzeria.it');
+  cassa = await login('cassa@pizzeria.it');
 });
 
 afterAll(async () => {
@@ -27,7 +29,7 @@ describe('Accesso', () => {
   test('login corretto imposta un cookie httpOnly', async () => {
     const res = await request(app).post('/auth/login').send({ email: 'luca@pizzeria.it', password: PASSWORD });
     expect(res.status).toBe(200);
-    expect(res.body.user.ruolo).toBe('STAFF');
+    expect(res.body.user.ruolo).toBe('PIZZERIA');
     expect(res.body.user.passwordHash).toBeUndefined();
     const cookie = res.headers['set-cookie'][0];
     expect(cookie).toMatch(/token=/);
@@ -203,7 +205,9 @@ describe('Flusso completo: tavolo → comanda → cucina → conto', () => {
   test('il tavolo chiede il conto e viene chiuso', async () => {
     await staff.post(`/orders/${order.id}/request-bill`).expect(200);
     const before = await owner.get('/stats/today');
-    const res = await staff.post(`/orders/${order.id}/close`).send({ pagamento: 'CARTA' });
+    // la sala non incassa: chiude la cassa
+    await staff.post(`/orders/${order.id}/close`).send({ pagamento: 'CARTA' }).expect(403);
+    const res = await cassa.post(`/orders/${order.id}/close`).send({ pagamento: 'CARTA' });
     expect(res.status).toBe(200);
     expect(res.body.order.stato).toBe('CHIUSO');
     expect(res.body.order.totale).toBe(2 * 7.5 + 2 * 2); // acqua annullata
@@ -215,7 +219,7 @@ describe('Flusso completo: tavolo → comanda → cucina → conto', () => {
   });
 
   test('un conto chiuso non si chiude due volte', async () => {
-    await staff.post(`/orders/${order.id}/close`).send({ pagamento: 'CARTA' }).expect(409);
+    await cassa.post(`/orders/${order.id}/close`).send({ pagamento: 'CARTA' }).expect(409);
   });
 
   test('export CSV degli ordini del giorno', async () => {

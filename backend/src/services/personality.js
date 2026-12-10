@@ -190,6 +190,8 @@ async function list(q) {
         ultimaVisita: p.ultimaVisita,
         abitudini: [...p.abitudini.map((a) => a.nome), ...(p.olive ? ['Olive'] : [])].slice(0, 3),
         tavolo: open ? open.table.numero : null,
+        // ha un account e ordina da solo dal tavolo con il QR
+        account: c.userId !== null,
       };
     })
     .sort((a, b) => (b.tavolo !== null) - (a.tavolo !== null) || new Date(b.ultimaVisita || 0) - new Date(a.ultimaVisita || 0) || a.nome.localeCompare(b.nome));

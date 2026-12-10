@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import Icon, { Logo } from '@/components/Icon';
 import { useAuth } from '@/components/providers';
 import { homeFor } from '@/lib/format';
@@ -9,9 +10,11 @@ import { SALA_IMG } from '@/lib/images';
 const DEMO = process.env.NEXT_PUBLIC_DEMO_HINT === '1';
 const DEMO_ACCOUNTS = [
   ['titolare@pizzeria.it', 'Titolare'],
+  ['cassa@pizzeria.it', 'Sofia · cassa'],
   ['marco@pizzeria.it', 'Marco · sala'],
-  ['luca@pizzeria.it', 'Luca · forno'],
+  ['luca@pizzeria.it', 'Luca · pizzeria'],
   ['giulia@pizzeria.it', 'Giulia · cucina'],
+  ['cliente@pizzeria.it', 'Chiara · cliente'],
 ];
 
 export default function LoginPage() {
@@ -61,7 +64,7 @@ export default function LoginPage() {
       </div>
       <form className="lform" onSubmit={submit} noValidate>
         <h1>Accedi al gestionale</h1>
-        <p>Accesso per tutto il personale</p>
+        <p>Titolare, cassa, sala, pizzeria e cucina</p>
         <label className="inp">
           <Icon name="mail" />
           <input type="email" autoComplete="username" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -78,6 +81,9 @@ export default function LoginPage() {
         <button className="btn primary big" type="submit" disabled={busy}>
           {busy ? 'Accesso in corso…' : 'Accedi'}
         </button>
+        <p className="sm muted" style={{ textAlign: 'center' }}>
+          Sei un cliente? <Link className="link" href="/accedi">Accedi qui</Link> · <Link className="link" href="/">Guarda il menù</Link>
+        </p>
         {DEMO && (
           <div className="demo">
             <span className="sm muted">

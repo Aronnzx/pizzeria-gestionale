@@ -51,6 +51,24 @@ async function auth(req, res, next) {
   next();
 }
 
+/**
+ * Ruoli e gruppi usati dalle rotte. Il controllo è sempre qui nel backend:
+ * nascondere un pulsante nel frontend non basta.
+ *   PERSONALE  tutti gli account del locale (non i clienti)
+ *   SERVIZIO   chi gestisce tavoli e comande: titolare, cassa e sala
+ *   CASSA      chi incassa e chiude i conti: titolare e cassa
+ *   CODA       pizzeria e cucina: vedono solo la coda del proprio reparto
+ */
+const RUOLI = {
+  PERSONALE: ['OWNER', 'CASSA', 'SALA', 'PIZZERIA', 'CUCINA'],
+  SERVIZIO: ['OWNER', 'CASSA', 'SALA'],
+  CASSA: ['OWNER', 'CASSA'],
+  CODA: ['PIZZERIA', 'CUCINA'],
+};
+/** Reparto di cui si occupa un ruolo di produzione (null = tutti i reparti). */
+const REPARTO_DEL_RUOLO = { PIZZERIA: 'FORNO', CUCINA: 'CUCINA' };
+const repartoDi = (user) => REPARTO_DEL_RUOLO[user?.ruolo] || null;
+
 /** Consente la rotta solo ai ruoli indicati: altrimenti 403. */
 function requireRole(...ruoli) {
   return (req, res, next) => {
@@ -62,4 +80,4 @@ function requireRole(...ruoli) {
   };
 }
 
-module.exports = { auth, requireRole, signToken, cookieOptions, COOKIE_NAME };
+module.exports = { auth, requireRole, signToken, cookieOptions, COOKIE_NAME, RUOLI, repartoDi };

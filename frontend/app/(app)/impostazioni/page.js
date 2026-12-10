@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Icon from '@/components/Icon';
 import { useToast } from '@/components/providers';
 import { ErrorBox, Loading, OwnerOnly, PageTitle, Stepper } from '@/components/ui';
+import { Qr, tableUrl } from '@/components/Qr';
 import { api, useApi } from '@/lib/api';
 import { DAYS_FULL } from '@/lib/format';
 import { SALA_IMG } from '@/lib/images';
@@ -105,6 +106,25 @@ function Impostazioni() {
           <p className="sm muted">Un tavolo con ordini nello storico non si può eliminare.</p>
         </section>
       </div>
+      <section className="card stack">
+        <div className="hrow">
+          <h2 className="h2"><Icon name="qr" size={20} /> QR dei tavoli</h2>
+          <a className="btn primary sm" href="/stampa/qr" target="_blank" rel="noopener"><Icon name="printer" size={16} /> Stampa tutti i QR</a>
+        </div>
+        <p className="sm muted">
+          Il cliente inquadra il QR (o scrive il codice) e ordina da quel tavolo con il suo account. Se un QR finisce in mani sbagliate, crea un nuovo codice: il vecchio smette di funzionare.
+        </p>
+        <div className="qr-grid">
+          {tables.map((t) => (
+            <div key={t.id} className="qr-card">
+              <b>Tavolo {t.numero}</b>
+              {t.codice ? <Qr text={tableUrl(t.codice)} size={112} label={`QR del tavolo ${t.numero}`} /> : <span className="qr" style={{ width: 112, height: 112 }} />}
+              <code>{t.codice || '…'}</code>
+              <button className="btn soft sm" onClick={() => tableAction(() => api(`/tables/${t.id}/codice`, { method: 'POST' }))}>Nuovo codice</button>
+            </div>
+          ))}
+        </div>
+      </section>
     </>
   );
 }
