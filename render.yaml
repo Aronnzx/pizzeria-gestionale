@@ -17,7 +17,7 @@ services:
         value: Europe/Rome
       - key: DATABASE_URL
         fromDatabase:
-          name: pizzeria-db
+          name: pizzeria-db-2
           property: connectionString
       - key: JWT_SECRET
         generateValue: true
@@ -26,9 +26,11 @@ services:
       - key: SEED_DEMO
         value: "1" # carica i dati demo al primo avvio (solo se il database è vuoto)
 
+# Il database gratuito di Render scade 30 giorni dopo la creazione: pizzeria-db è scaduto
+# l'11/12/2026, pizzeria-db-2 (creato il 14/12/2026) scade il 13/01/2027.
 databases:
-  - name: pizzeria-db
+  - name: pizzeria-db-2
     plan: free
     region: frankfurt
-    databaseName: pizzeria
-    user: pizzeria
+    databaseName: pizzeria_db_2
+    user: pizzeria_db_2_user
