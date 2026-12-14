@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, wakeServer } from '@/lib/api';
 import Icon from './Icon';
 
 /* ---------------- utente collegato ---------------- */
@@ -10,13 +10,22 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const [offline, setOffline] = useState(false);
+
   const refresh = useCallback(async () => {
     try {
       const { user: u } = await api('/me');
       setUser(u);
+      setOffline(false);
       return u;
-    } catch {
-      setUser(null);
+    } catch (e) {
+      // solo un 401 vuol dire "non collegato": se il server è spento non buttiamo fuori nessuno
+      if (e?.status === 401) {
+        setUser(null);
+        setOffline(false);
+      } else {
+        setOffline(true);
+      }
       return null;
     } finally {
       setLoading(false);
@@ -24,11 +33,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    wakeServer();
     refresh();
   }, [refresh]);
 
   const login = useCallback(async (email, password) => {
-    const { user: u } = await api('/auth/login', { method: 'POST', body: { email, password } });
+    const { user: u } = await api('/auth/login', { method: 'POST', body: { email, password }, retry: true });
     setUser(u);
     // i clienti hanno qualche dato in più in /me (consenso Pizza Personality)
     if (u.ruolo === 'CLIENTE') return (await refresh()) || u;
@@ -53,13 +63,34 @@ export function AuthProvider({ children }) {
   }, [user]);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, logout, refresh, isOwner: user?.ruolo === 'OWNER' }),
-    [user, loading, login, register, logout, refresh],
+    () => ({ user, loading, offline, login, register, logout, refresh, isOwner: user?.ruolo === 'OWNER' }),
+    [user, loading, offline, login, register, logout, refresh],
   );
-  return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
+  return (
+    <AuthCtx.Provider value={value}>
+      <WakingBanner />
+      {children}
+    </AuthCtx.Provider>
+  );
 }
 
 export const useAuth = () => useContext(AuthCtx);
+
+/** Avviso in alto mentre il server si sta riavviando (Render gratuito dopo un periodo di inattività). */
+function WakingBanner() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const h = (e) => setOn(Boolean(e.detail));
+    window.addEventListener('api-waking', h);
+    return () => window.removeEventListener('api-waking', h);
+  }, []);
+  if (!on) return null;
+  return (
+    <div className="waking" role="status" aria-live="polite">
+      <span className="spinner sm" /> Il server si sta avviando, attendi qualche secondo…
+    </div>
+  );
+}
 
 /* ---------------- avvisi a comparsa ---------------- */
 const ToastCtx = createContext(() => {});

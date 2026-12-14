@@ -224,6 +224,8 @@ button.pill { min-height: 36px; }
 .loading { display: grid; place-items: center; min-height: 40vh; color: var(--muted); }
 .spinner { width: 34px; height: 34px; border-radius: 50%; border: 4px solid var(--sand); border-top-color: var(--red); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.waking { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 10px 14px; border-radius: 12px; background: var(--amber-soft); color: var(--amber-d); font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+.spinner.sm { width: 18px; height: 18px; border-width: 3px; flex: none; }
 .tag { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
 ul.clean { list-style: none; margin: 0; padding: 0; }
 
