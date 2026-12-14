@@ -1,0 +1,26 @@
+# Tiene sveglio il backend gratuito di Render, che si spegne dopo 15 minuti senza richieste
+# (al risveglio servirebbe circa un minuto). Passa dal proxy di Vercel, quindi sveglia lo stesso
+# server che usa il sito. Un solo servizio acceso 24 ore su 24 resta dentro le 750 ore gratuite al mese.
+name: Keep alive
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /api/health
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://pizzeria-gestionale-tan.vercel.app' }}
+        run: |
+          for i in 1 2 3 4; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$SITE_URL/api/health" || true)
+            echo "Tentativo $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 15
+          done
+          echo "::warning::Il backend non risponde: controlla Render (servizio e database)."

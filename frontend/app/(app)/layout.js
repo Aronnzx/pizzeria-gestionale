@@ -178,19 +178,41 @@ function Nav({ user }) {
 }
 
 export default function AppLayout({ children }) {
-  const { user, loading } = useAuth();
+  const { user, loading, offline, refresh } = useAuth();
   const router = useRouter();
   const path = usePathname();
+  const [retrying, setRetrying] = useState(false);
   const ammesse = PAGINE[user?.ruolo];
   const vietata = !user || user.ruolo === 'CLIENTE' || (ammesse && !ammesse.some((p) => path.startsWith(p)));
   const { data: s } = useApi(user && user.ruolo !== 'CLIENTE' ? '/settings' : null);
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || (!user && offline)) return; // server spento: niente rimando al login
     if (!user) router.replace('/login');
     else if (vietata) router.replace(homeFor(user)); // clienti all'area cliente, pizzeria/cucina/bar alla coda, cassa alla dashboard
-  }, [user, loading, vietata, router]);
+  }, [user, loading, offline, vietata, router]);
 
+  if (!loading && !user && offline) {
+    return (
+      <div className="loading">
+        <div className="stack" style={{ maxWidth: 360, textAlign: 'center', gap: 12, display: 'grid' }}>
+          <b>Il server non risponde</b>
+          <span className="sm muted">Potrebbe essere in avvio oppure fermo. Riprova tra qualche secondo.</span>
+          <button
+            className="btn"
+            disabled={retrying}
+            onClick={async () => {
+              setRetrying(true);
+              await refresh();
+              setRetrying(false);
+            }}
+          >
+            {retrying ? 'Riprovo…' : 'Riprova'}
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (loading || vietata) return <Loading />;
   const nome = s?.settings.nomeLocale || 'Pizzeria';
   const [first, ...rest] = nome.split(' ');
